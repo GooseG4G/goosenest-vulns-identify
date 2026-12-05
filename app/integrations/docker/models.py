@@ -1,5 +1,6 @@
-from typing import Optional
-from pydantic import BaseModel, Field
+import re
+from typing import Any, ClassVar, Optional, Pattern
+from pydantic import BaseModel, Field, model_validator
 
 from .enums import DockerPortProtocol, DockerVolumeType
 
@@ -24,9 +25,22 @@ class DockerError(BaseModel):
 
 
 class DockerImage(BaseModel):
+    _validation_pattern: ClassVar[Pattern[str]] = re.compile(
+        r"^(?:(?P<registry>(?=(?:[^/]*[.:][^/]*|localhost)/)[^/]+)/)?"
+        r"(?:(?P<namespace>.+)/)?"
+        r"(?P<name>[^/:@\s]+)"
+        r"(?::(?P<tag>[^/@\s:]+))?"
+        r"(?:@(?P<digest>[^\s@]+))?$"
+    )
+    
     reference: str = Field(
         ...,
         description="Original container image reference",
+    )
+
+    registry: Optional[str] = Field(
+        default=None,
+        description="Explicit image registry, including port when specified",
     )
 
     namespace: Optional[str] = Field(
@@ -53,6 +67,35 @@ class DockerImage(BaseModel):
         default=None,
         description="Error encountered while parsing the image reference",
     )
+
+    @model_validator(mode="before")
+    @classmethod
+    def validate_model(cls, values: Any) -> Any:
+        if not isinstance(values, str):
+            return values
+
+        pattern = cls._validation_pattern
+        matches = pattern.fullmatch(values)
+
+        if matches is None:
+            error = DockerError(
+                type="ValueError",
+                message="Invalid image reference",
+            )
+
+            data = {
+                "reference": values,
+                "error": error,
+            }
+
+            return data
+
+        data = {
+            "reference": values,
+            **matches.groupdict(),
+        }
+
+        return data
 
 
 class DockerVolume(BaseModel):
