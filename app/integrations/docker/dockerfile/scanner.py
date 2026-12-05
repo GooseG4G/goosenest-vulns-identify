@@ -16,12 +16,6 @@ __all__ = ["DockerfileScanner"]
 
 
 class DockerfileScanner:
-    _stage_pattern: ClassVar[Pattern[str]] = re.compile(
-        r"^(?P<image>\S+)"
-        r"(?:\s+AS\s+(?P<name>\S+))?$",
-        re.IGNORECASE,
-    )
-
     def __init__(
         self,
         settings: DockerfileSettings,
@@ -57,24 +51,29 @@ class DockerfileScanner:
     def _parse_stage(
         self,
         instruction: Command,
+        stage_names: set[str],
     ) -> DockerfileStage:
-        value = " ".join(instruction.value)
-        matches = self._stage_pattern.fullmatch(value)
+        tokens = list(instruction.value)
         
-        if matches is None:
-            raise ValueError("Invalid FROM instruction")
+        if len(tokens) not in (1, 3):
+            raise ValueError("FROM must contain a source and optional AS alias")
 
-        data = matches.groupdict()
-        reference = data["image"]
+        name = None
+        if len(tokens) == 3:
+            if tokens[1].upper() != "AS":
+                raise ValueError("FROM stage alias must follow AS")
+            name = tokens[2]
+
+        reference = tokens[0]
         image = None
-        if reference != "scratch" and "$" not in reference:
+        if reference not in stage_names and reference != "scratch" and "$" not in reference:
             image = reference
 
         return DockerfileStage(
             line=instruction.start_line,
             reference=reference,
             image=image,
-            name=data["name"],
+            name=name,
         )
 
     def _parse_stages(
@@ -82,21 +81,26 @@ class DockerfileScanner:
         instructions: List[Command],
     ) -> List[DockerfileStage]:
         stages: List[DockerfileStage] = []
-        names: set[str] = set()
+        stage_names: set[str] = set()
 
         for instruction in instructions:
             if instruction.cmd.upper() != DockerInstruction.FROM:
                 continue
 
-            stage = self._parse_stage(instruction)
-
-            if stage.reference in names:
-                stage.image = None
+            try:
+                stage = self._parse_stage(instruction, stage_names)
+            except ValueError as error:
+                stage = DockerfileStage(
+                    line=instruction.start_line,
+                    error=DockerError(
+                        type=type(error).__name__,
+                        message=str(error),
+                    ),
+                )
 
             stages.append(stage)
-
             if stage.name is not None:
-                names.add(stage.name)
+                stage_names.add(stage.name)
 
         return stages
 
