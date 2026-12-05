@@ -1,7 +1,7 @@
 from typing import List, Optional, Pattern
 
-from integrations.requirements.scanner import RequirementsScanner
-from integrations.requirements.settings import RequirementsSettings, get_requirements_settings
+from .scanner import RequirementsScanner
+from .settings import RequirementsSettings, get_requirements_settings
 
 __all__ = ["get_requirements_scanner"]
 

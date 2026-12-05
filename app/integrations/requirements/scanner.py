@@ -4,8 +4,8 @@ from typing import List, Optional
 
 from packaging.requirements import Requirement
 
-from integrations.requirements.models import RequirementError, RequirementPackage, RequirementResult
-from integrations.requirements.settings import RequirementsSettings
+from .models import RequirementError, RequirementPackage, RequirementResult
+from .settings import RequirementsSettings
 
 __all__ = ["RequirementsScanner"]
 
@@ -99,22 +99,22 @@ class RequirementsScanner:
 
         return package
 
-    def _parse_file(self, file_path: Path) -> RequirementResult:
+    def _parse_file(self, filepath: Path) -> RequirementResult:
         packages = []
 
         lines = (
-            file_path.read_text(encoding="utf-8-sig")
+            filepath.read_text(encoding="utf-8-sig")
             .splitlines()
         )
 
-        for line_number, raw_line in enumerate(lines, start=1):
-            package = self._parse_line(raw_line, line_number)
+        for number, line in enumerate(lines, start=1):
+            package = self._parse_line(line, number)
 
             if package is not None:
                 packages.append(package)
 
         result = RequirementResult(
-            file=file_path, 
+            file=filepath, 
             packages=packages
         )
         
@@ -131,13 +131,13 @@ class RequirementsScanner:
 
         results = []
 
-        for file_path in self._find_files(project_root):
+        for filepath in self._find_files(project_root):
             try:
-                result = self._parse_file(file_path)
+                result = self._parse_file(filepath)
 
             except (OSError, UnicodeError) as error:
                 result = RequirementResult(
-                    file=file_path,
+                    file=filepath,
                     error=RequirementError(
                         type=type(error).__name__,
                         message=str(error),
