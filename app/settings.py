@@ -1,13 +1,16 @@
-from functools import lru_cache
 from pathlib import Path
+from functools import lru_cache
 
 from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-__all__ = ["Settings", "ProjectSettings", "get_project_settings"]
+__all__ = [
+    "ProjectSettings", 
+    "get_project_settings"
+]
 
 
-class Settings(BaseSettings):
+class ProjectSettings(BaseSettings):
     model_config = SettingsConfigDict(
         env_file=".env",
         env_file_encoding="utf-8",
@@ -16,8 +19,6 @@ class Settings(BaseSettings):
         populate_by_name=True,
     )
 
-
-class ProjectSettings(Settings):
     project_root: Path = Field(
         ...,
         alias="PROJECT_ROOT",
