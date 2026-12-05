@@ -1,7 +1,7 @@
 import re
 import shlex
 from pathlib import Path
-from typing import List, Optional
+from typing import ClassVar, List, Optional, Pattern
 
 from debian.debian_support import Version
 from dockerfile import Command, GoIOError, GoParseError, parse_file
@@ -16,6 +16,13 @@ __all__ = ["DockerfileScanner"]
 
 
 class DockerfileScanner:
+    _stage_pattern: ClassVar[Pattern[str]] = re.compile(
+        r"^(?:--platform=(?P<platform>\S+)\s+)?"
+        r"(?P<image>\S+)"
+        r"(?:\s+AS\s+(?P<name>\S+))?$",
+        re.IGNORECASE,
+    )
+
     def __init__(
         self,
         settings: DockerfileSettings,
@@ -52,40 +59,34 @@ class DockerfileScanner:
         self,
         instruction: Command,
     ) -> DockerfileStage:
-        tokens = instruction.value
+        platform = next(
+            (
+                flag.partition("=")[2]
+                for flag in instruction.flags
+                if flag.startswith("--platform=")
+            ),
+            None,
+        )
+        value = " ".join(instruction.value)
+        if platform is not None:
+            value = f"--platform={platform} {value}"
 
-        if len(tokens) not in (1, 3):
-            raise ValueError("FROM must contain an image and optional AS alias")
+        matches = self._stage_pattern.fullmatch(value)
+        if matches is None:
+            raise ValueError("Invalid FROM instruction")
 
-        name = None
-
-        if len(tokens) == 3:
-            if tokens[1].upper() != "AS":
-                raise ValueError("FROM stage alias must follow AS")
-
-            name = tokens[2]
-
-        platform = None
-
-        for flag in instruction.flags:
-            if not flag.startswith("--platform="):
-                continue
-            
-            platform = flag.partition("=")[2]
-
-        reference = tokens[0]
-
+        data = matches.groupdict()
+        reference = data["image"]
         image = None
-
         if reference != "scratch" and "$" not in reference:
-            image = DockerImage.model_validate(reference)
+            image = reference
 
         return DockerfileStage(
             line=instruction.start_line,
             reference=reference,
             image=image,
-            platform=platform,
-            name=name,
+            platform=data["platform"],
+            name=data["name"],
         )
 
     def _parse_package(
