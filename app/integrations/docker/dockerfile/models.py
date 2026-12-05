@@ -33,11 +33,6 @@ class DockerfileStage(BaseModel):
         description="Parsed reference syntax without resolving stage aliases; absent for scratch and variables",
     )
 
-    platform: Optional[str] = Field(
-        default=None,
-        description="Explicit platform declared in FROM",
-    )
-
     error: Optional[DockerError] = Field(
         default=None,
         description="Error parsing the FROM instruction",

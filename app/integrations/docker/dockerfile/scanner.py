@@ -60,6 +60,7 @@ class DockerfileScanner:
     ) -> DockerfileStage:
         value = " ".join(instruction.value)
         matches = self._stage_pattern.fullmatch(value)
+        
         if matches is None:
             raise ValueError("Invalid FROM instruction")
 
@@ -73,7 +74,6 @@ class DockerfileScanner:
             line=instruction.start_line,
             reference=reference,
             image=image,
-            platform=None,
             name=data["name"],
         )
 
