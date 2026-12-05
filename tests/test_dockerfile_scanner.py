@@ -33,7 +33,7 @@ class DockerfileScannerTests(unittest.TestCase):
         self.assertEqual([item.reference for item in result.stages], ["debian:12", "base"])
         self.assertEqual(result.stages[0].image.name, "debian")
         self.assertEqual(result.stages[0].image.tag, "12")
-        self.assertEqual(result.stages[0].platform, "linux/amd64")
+        self.assertIsNone(result.stages[0].platform)
         self.assertEqual(result.stages[1].image.name, "base")
         self.assertEqual([item.name for item in result.packages], ["curl", "ca-certificates", "nano"])
         self.assertEqual(result.packages[0].version, "1:2.3-4")

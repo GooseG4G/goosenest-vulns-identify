@@ -17,8 +17,7 @@ __all__ = ["DockerfileScanner"]
 
 class DockerfileScanner:
     _stage_pattern: ClassVar[Pattern[str]] = re.compile(
-        r"^(?:--platform=(?P<platform>\S+)\s+)?"
-        r"(?P<image>\S+)"
+        r"^(?P<image>\S+)"
         r"(?:\s+AS\s+(?P<name>\S+))?$",
         re.IGNORECASE,
     )
@@ -59,18 +58,7 @@ class DockerfileScanner:
         self,
         instruction: Command,
     ) -> DockerfileStage:
-        platform = next(
-            (
-                flag.partition("=")[2]
-                for flag in instruction.flags
-                if flag.startswith("--platform=")
-            ),
-            None,
-        )
         value = " ".join(instruction.value)
-        if platform is not None:
-            value = f"--platform={platform} {value}"
-
         matches = self._stage_pattern.fullmatch(value)
         if matches is None:
             raise ValueError("Invalid FROM instruction")
@@ -85,7 +73,7 @@ class DockerfileScanner:
             line=instruction.start_line,
             reference=reference,
             image=image,
-            platform=data["platform"],
+            platform=None,
             name=data["name"],
         )
 
