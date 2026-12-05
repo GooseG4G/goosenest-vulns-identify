@@ -77,6 +77,29 @@ class DockerfileScanner:
             name=data["name"],
         )
 
+    def _parse_stages(
+        self,
+        instructions: List[Command],
+    ) -> List[DockerfileStage]:
+        stages: List[DockerfileStage] = []
+        names: set[str] = set()
+
+        for instruction in instructions:
+            if instruction.cmd.upper() != DockerInstruction.FROM:
+                continue
+
+            stage = self._parse_stage(instruction)
+
+            if stage.reference in names:
+                stage.image = None
+
+            stages.append(stage)
+
+            if stage.name is not None:
+                names.add(stage.name)
+
+        return stages
+
     def _parse_package(
         self,
         value: str,
@@ -205,44 +228,37 @@ class DockerfileScanner:
         result = DockerfileResult(file=filepath)
         instructions = parse_file(str(filepath))
 
+        result.stages = self._parse_stages(instructions)
+        stage_index = -1
+
         for instruction in instructions:
             number = instruction.start_line
-            
+
             if instruction.cmd.upper() == DockerInstruction.FROM:
-                try:
-                    stage = self._parse_stage(instruction)
+                stage_index += 1
 
-                except ValueError as error:
-                    stage = DockerfileStage(
-                        line=number,
-                        error=DockerError(
-                            type=type(error).__name__,
-                            message=str(error),
-                        ),
-                    )
+            if instruction.cmd.upper() != DockerInstruction.RUN:
+                continue
 
-                result.stages.append(stage)
+            current_stage = stage_index if stage_index >= 0 else None
 
-            if instruction.cmd.upper() == DockerInstruction.RUN:
-                stage_index = len(result.stages) - 1 if result.stages else None
+            try:
+                packages = self._parse_packages(instruction)
 
-                try:
-                    packages = self._parse_packages(instruction)
+            except ValueError as error:
+                packages = [DockerfilePackage(
+                    line=number,
+                    stage=current_stage,
+                    error=DockerError(
+                        type=type(error).__name__,
+                        message=str(error),
+                    ),
+                )]
 
-                except ValueError as error:
-                    packages = [DockerfilePackage(
-                        line=number,
-                        stage=stage_index,
-                        error=DockerError(
-                            type=type(error).__name__,
-                            message=str(error),
-                        ),
-                    )]
+            for package in packages:
+                package.stage = current_stage
 
-                for package in packages:
-                    package.stage = stage_index
-
-                result.packages.extend(packages)
+            result.packages.extend(packages)
 
         return result
 
