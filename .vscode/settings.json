@@ -3,6 +3,7 @@
   "python.analysis.extraPaths": [
     "${workspaceFolder}\\app"
   ],
+  "python.analysis.stubPath": "${workspaceFolder}\\typings",
   "python.terminal.activateEnvironment": true,
   "python.testing.unittestEnabled": true,
   "python.testing.pytestEnabled": false,
