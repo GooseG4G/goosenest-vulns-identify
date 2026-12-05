@@ -7,9 +7,9 @@ __all__ = ["get_docker_compose_scanner"]
 
 
 def get_docker_compose_scanner(
+    docker_binary: str = "docker",
     settings: Optional[DockerComposeSettings] = None,
     *,
-    docker_binary: str = "docker",
     path_patterns: Optional[List[Pattern[str]]] = None,
 ) -> DockerComposeScanner:
     settings = (
@@ -33,6 +33,6 @@ def get_docker_compose_scanner(
         })
 
     return DockerComposeScanner(
-        settings=settings,
         docker_binary=docker_binary,
+        settings=settings,
     )

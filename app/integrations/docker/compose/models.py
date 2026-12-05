@@ -3,7 +3,7 @@ from typing import Dict, List, Optional
 from pydantic import BaseModel, ConfigDict, Field
 
 from ..enums import DockerPortProtocol, DockerVolumeType
-from ..models import DockerError
+from ..models import DockerError, DockerImage
 
 __all__ = [
     "DockerComposeBuild",
@@ -85,7 +85,7 @@ class DockerComposePort(BaseModel):
 class DockerComposeService(BaseModel):
     model_config = ConfigDict(extra="ignore")
 
-    image: Optional[str] = Field(
+    image: Optional[DockerImage] = Field(
         default=None,
         description="Normalized image reference",
     )

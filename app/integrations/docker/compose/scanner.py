@@ -19,12 +19,11 @@ __all__ = ["DockerComposeScanner"]
 class DockerComposeScanner:
     def __init__(
         self,
+        docker_binary: str,
         settings: DockerComposeSettings,
-        *,
-        docker_binary: str = "docker",
     ) -> None:
-        self._settings = settings
         self._docker_binary = docker_binary
+        self._settings = settings
 
     @property
     def settings(self) -> DockerComposeSettings:
