@@ -74,8 +74,9 @@ class RequirementsScannerTests(unittest.TestCase):
         for package in result.packages[1:4]:
             self.assertIsNotNone(package.error)
             self.assertIsNone(package.pinned)
-        self.assertEqual(result.packages[2].name, "b")
-        self.assertEqual(result.packages[2].specifier, ["!=1", "==1"])
+        self.assertEqual([p.line for p in result.packages[1:4]], [2, 3, 4])
+        self.assertIsNone(result.packages[2].name)
+        self.assertEqual(result.packages[2].specifier, [])
         self.assertIsNone(result.packages[4].error)
         self.assertFalse(result.packages[4].pinned)
 

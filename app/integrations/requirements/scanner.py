@@ -1,10 +1,15 @@
 import re
+
 from pathlib import Path
 from typing import List, Optional
-
 from packaging.requirements import Requirement
 
-from .models import RequirementError, RequirementPackage, RequirementResult
+from .models import (
+    RequirementError,
+    RequirementPackage,
+    RequirementResult
+)
+
 from .settings import RequirementsSettings
 
 __all__ = ["RequirementsScanner"]
@@ -25,7 +30,7 @@ class RequirementsScanner:
         project_root = project_root.resolve()
         path_patterns = self._settings.path_patterns
 
-        file_paths = []
+        file_paths: List[Path] = []
 
         for file_path in project_root.rglob("*"):
             if not file_path.is_file():
@@ -79,28 +84,21 @@ class RequirementsScanner:
         line = re.split(r"\s+#", line, maxsplit=1)[0].strip()
         package = RequirementPackage(line=number)
 
-        try:
-            requirement = Requirement(line)
+        requirement = Requirement(line)
 
-            package.name = requirement.name
-            package.specifier = sorted(str(item) for item in requirement.specifier)
+        package.name = requirement.name
+        package.specifier = sorted(str(item) for item in requirement.specifier)
 
-            if requirement.url is not None:
-                raise ValueError("URL requirements are not supported")
+        if requirement.url is not None:
+            raise ValueError("URL requirements are not supported")
 
-            package.version = self._parse_version(requirement)
-            package.pinned = (package.version is not None)
-
-        except ValueError as error:
-            package.error = RequirementError(
-                type=type(error).__name__,
-                message=str(error),
-            )
+        package.version = self._parse_version(requirement)
+        package.pinned = (package.version is not None)
 
         return package
 
     def _parse_file(self, filepath: Path) -> RequirementResult:
-        packages = []
+        packages: List[RequirementPackage] = []
 
         lines = (
             filepath.read_text(encoding="utf-8-sig")
@@ -108,16 +106,28 @@ class RequirementsScanner:
         )
 
         for number, line in enumerate(lines, start=1):
-            package = self._parse_line(line, number)
+            try:
+                package = self._parse_line(line, number)
 
-            if package is not None:
-                packages.append(package)
+            except ValueError as error:
+                package = RequirementPackage(
+                    line=number,
+                    error=RequirementError(
+                        type=type(error).__name__,
+                        message=str(error),
+                    ),
+                )
+
+            if package is None:
+                continue
+
+            packages.append(package)
 
         result = RequirementResult(
-            file=filepath, 
+            file=filepath,
             packages=packages
         )
-        
+
         return result
 
     def exec(self, project_root: Path) -> List[RequirementResult]:
@@ -129,7 +139,7 @@ class RequirementsScanner:
         if not project_root.is_dir():
             raise NotADirectoryError(project_root)
 
-        results = []
+        results: List[RequirementResult] = []
 
         for filepath in self._find_files(project_root):
             try:
