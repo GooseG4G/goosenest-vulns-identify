@@ -1,26 +1,57 @@
 import re
-import shlex
 from pathlib import Path
-from typing import ClassVar, List, Optional, Pattern
+from typing import ClassVar, List, Pattern, Set, Tuple, Union
 
-from debian.debian_support import Version
+import tree_sitter_bash
 from dockerfile import Command, GoIOError, GoParseError, parse_file
+from tree_sitter import Language, Parser, Query, QueryCursor
 
 from ..models import DockerError, DockerImage
 from .enums import DockerInstruction
-from .models import DockerfilePackage, DockerfileResult, DockerfileStage
+from .models import (
+    DockerfileAptPackage,
+    DockerfileResult,
+    DockerfileRun,
+    DockerfileStage,
+)
 from .settings import DockerfileSettings
 
 __all__ = ["DockerfileScanner"]
 
 
-
 class DockerfileScanner:
+    _shell_language: ClassVar[Language] = Language(
+        tree_sitter_bash
+        .language()
+    )
+
+    _shell_query: ClassVar[Query] = Query(
+        _shell_language,
+        "(command) @command",
+    )
+
+    _install_flags: ClassVar[frozenset[str]] = frozenset({
+        "-y", "-q", "-qq", "--yes", "--assume-yes",
+        "--no-install-recommends", "--no-install-suggests",
+    })
+
+    _stage_pattern: ClassVar[Pattern[str]] = re.compile(
+        r"^(?P<source>\S+)"
+        r"(?:\s+AS\s+(?P<alias>\S+))?$",
+        re.IGNORECASE,
+    )
+
+    _package_pattern: ClassVar[Pattern[str]] = re.compile(
+        r"^(?P<name>[^=$`*?\[\]/]+)"
+        r"(?:=(?P<version>[^$`*?\[\]/]*))?$",
+    )
+
     def __init__(
         self,
         settings: DockerfileSettings,
     ) -> None:
         self._settings = settings
+        self._shell_parser = Parser(self._shell_language)
 
     @property
     def settings(self) -> DockerfileSettings:
@@ -37,58 +68,83 @@ class DockerfileScanner:
                 filepath.relative_to(project_root)
                 .as_posix()
             )
-            
+
             pattern_matches = any(
                 pattern.search(relative_path)
                 for pattern in self._settings.path_patterns
             )
 
-            if pattern_matches:
-                filepaths.append(filepath)
+            if not pattern_matches:
+                continue
+
+            filepaths.append(filepath)
 
         return sorted(filepaths)
 
     def _parse_stage(
         self,
         instruction: Command,
-        stage_names: set[str],
+        aliases: Set[str],
     ) -> DockerfileStage:
-        tokens = list(instruction.value)
-        
-        if len(tokens) not in (1, 3):
-            raise ValueError("FROM must contain a source and optional AS alias")
+        arguments = instruction.value
 
-        name = None
-        if len(tokens) == 3:
-            if tokens[1].upper() != "AS":
-                raise ValueError("FROM stage alias must follow AS")
-            name = tokens[2]
+        if not arguments:
+            raise ValueError("Invalid 'FROM' instruction format")
 
-        reference = tokens[0]
-        image = None
-        if reference not in stage_names and reference != "scratch" and "$" not in reference:
-            image = reference
+        value = " ".join(arguments)
 
-        return DockerfileStage(
-            line=instruction.start_line,
-            reference=reference,
-            image=image,
-            name=name,
+        matches = (
+            self._stage_pattern
+            .fullmatch(value)
         )
+
+        if matches is None:
+            raise ValueError("Invalid 'FROM' instruction format")
+
+        data = matches.groupdict()
+
+        source = data["source"]
+        alias = data["alias"]
+
+        image = (
+            source
+            if source not in aliases
+            and source != "scratch"
+            and "$" not in source
+            else None
+        )
+
+        stage = DockerfileStage(
+            line=instruction.start_line,
+            reference=instruction.original,
+            image=image,
+            alias=alias,
+        )
+
+        return stage
 
     def _parse_stages(
         self,
         instructions: List[Command],
     ) -> List[DockerfileStage]:
         stages: List[DockerfileStage] = []
-        stage_names: set[str] = set()
+        aliases: Set[str] = set()
 
         for instruction in instructions:
-            if instruction.cmd.upper() != DockerInstruction.FROM:
+            is_from_instruction = (
+                instruction.cmd.upper()
+                == DockerInstruction.FROM
+            )
+
+            if not is_from_instruction:
                 continue
 
             try:
-                stage = self._parse_stage(instruction, stage_names)
+                stage = self._parse_stage(
+                    instruction,
+                    aliases
+                )
+
             except ValueError as error:
                 stage = DockerfileStage(
                     line=instruction.start_line,
@@ -99,170 +155,194 @@ class DockerfileScanner:
                 )
 
             stages.append(stage)
-            if stage.name is not None:
-                stage_names.add(stage.name)
+
+            if stage.alias is None:
+                continue
+
+            aliases.add(stage.alias)
 
         return stages
 
-    def _parse_package(
+    def _parse_installs(
         self,
-        value: str,
-        number: int,
-    ) -> Optional[DockerfilePackage]:
-        if any(character in value for character in "$`*?[]/"):
-            return None
+        command: Tuple[str, ...],
+    ) -> List[DockerfileAptPackage]:
+        arguments: List[str] = []
 
-        name, separator, version = value.partition("=")
+        for argument in command[1:]:
+            if argument in self._install_flags:
+                continue
 
-        if not re.fullmatch(r"[a-z0-9][a-z0-9+.-]*(?::[a-z0-9-]+)?", name):
-            raise ValueError(f"Invalid Debian package name: {name}")
+            if argument.startswith("-"):
+                return []
 
-        if separator:
-            if not re.match(r"^(?:[0-9]+:)?[0-9]", version):
-                raise ValueError(f"Invalid Debian version: {version}")
+            arguments.append(argument)
 
-            Version(version)
+        if not arguments:
+            return []
 
-        return DockerfilePackage(
-            line=number,
-            name=name,
-            version=version if separator else None,
-            pinned=bool(separator),
+        if arguments[0] != "install":
+            return []
+
+        installs: List[DockerfileAptPackage] = []
+
+        for value in arguments[1:]:
+            matches = (
+                self._package_pattern
+                .fullmatch(value)
+            )
+
+            if matches is None:
+                continue
+
+            package = matches.groupdict()
+            version = package.get("version", None)
+
+            install = DockerfileAptPackage(
+                name=package["name"],
+                version=version,
+                pinned=(version is not None),
+            )
+
+            installs.append(install)
+
+        return installs
+
+    def _parse_shell(self, command: Union[str, bytes]) -> List[Tuple[str, ...]]:
+        command = (
+            command if isinstance(command, bytes)
+            else command.encode("utf-8")
         )
 
-    def _parse_install(
-        self,
-        tokens: List[str],
-        number: int,
-    ) -> List[DockerfilePackage]:
-        packages: List[DockerfilePackage] = []
+        tree = self._shell_parser.parse(command)
 
-        if not tokens or tokens[0] not in ("apt", "apt-get"):
-            return packages
+        if tree.root_node.has_error:
+            raise ValueError("Invalid shell syntax")
 
-        flags = {"-y", "-q", "-qq", "--yes", "--assume-yes",
-                 "--no-install-recommends", "--no-install-suggests"}
-        arguments = tokens[1:]
+        captures = (
+            QueryCursor(self._shell_query)
+            .captures(tree.root_node)
+        )
 
-        while arguments and arguments[0] in flags:
-            arguments = arguments[1:]
+        commands: List[Tuple[str, ...]] = []
 
-        if not arguments or arguments[0] != "install":
-            return packages
+        for node in captures.get("command", []):
+            words: List[str] = []
 
-        arguments = arguments[1:]
-
-        # Unknown options may consume the following token; skip the command.
-        if any(token.startswith("-") and token not in flags for token in arguments):
-            return packages
-
-        for token in arguments:
-            if token in flags:
-                continue
-
-            try:
-                package = self._parse_package(token, number)
-
-            except ValueError as error:
-                package = DockerfilePackage(
-                    line=number,
-                    error=DockerError(
-                        type=type(error).__name__,
-                        message=str(error),
-                    ),
+            for child in node.named_children:
+                is_shell_argument = (
+                    child.type in {
+                        "command_name", "word",
+                        "raw_string", "string",
+                    }
                 )
 
-            if package is None:
+                if not is_shell_argument:
+                    continue
+
+                word = (
+                    command[child.start_byte:child.end_byte]
+                    .decode("utf-8")
+                )
+
+                is_quoted_argument = (
+                    child.type in {
+                        "raw_string",
+                        "string",
+                    }
+                )
+
+                if is_quoted_argument:
+                    word = word[1:-1]
+
+                words.append(word)
+
+            if not words:
                 continue
 
-            packages.append(package)
-
-        return packages
-
-    def _parse_run(
-        self,
-        instruction: Command,
-    ) -> List[List[str]]:
-        if instruction.json:
-            return [list(instruction.value)]
-
-        value = " ".join(instruction.value)
-
-        # Do not interpret substitutions, heredocs, pipelines or control flow.
-        if any(marker in value for marker in ("$(", "`", "<<")):
-            return []
-
-        lexer = shlex.shlex(value, posix=True, punctuation_chars=";&|<>()")
-        lexer.whitespace_split = True
-        tokens = list(lexer)
-
-        if any(token in ("if", "then", "for", "while", "case", "do") for token in tokens):
-            return []
-
-        if any(token and all(char in ";&|<>()" for char in token)
-               and token not in ("&&", ";") for token in tokens):
-            return []
-
-        commands: List[List[str]] = []
-        command: List[str] = []
-
-        for token in [*tokens, ";"]:
-            if token in ("&&", ";"):
-                if command:
-                    commands.append(command)
-
-                command = []
-                continue
-
-            command.append(token)
+            commands.append(tuple(words))
 
         return commands
 
-    def _parse_packages(self, instruction: Command) -> List[DockerfilePackage]:
-        packages: List[DockerfilePackage] = []
-        commands = self._parse_run(instruction)
+    def _parse_packages(
+        self,
+        commands: List[Tuple[str, ...]],
+    ) -> List[DockerfileAptPackage]:
+        packages: List[DockerfileAptPackage] = []
 
         for command in commands:
-            command_packages = self._parse_install(command, instruction.start_line)
-            packages.extend(command_packages)
+            if not command:
+                continue
+
+            is_apt_command = (
+                command[0] in {
+                    "apt",
+                    "apt-get",
+                }
+            )
+
+            if not is_apt_command:
+                continue
+
+            installs = self._parse_installs(command)
+            packages.extend(installs)
 
         return packages
 
-    def _parse_file(self, filepath: Path) -> DockerfileResult:
-        result = DockerfileResult(file=filepath)
-        instructions = parse_file(str(filepath))
+    def _parse_run(self, instruction: Command) -> DockerfileRun:
+        run = DockerfileRun(
+            line=instruction.start_line,
+            reference=instruction.original,
+        )
 
-        result.stages = self._parse_stages(instructions)
-        stage_index = -1
+        try:
+            commands = (
+                [instruction.value] if instruction.json
+                else self._parse_shell(" ".join(instruction.value))
+            )
+
+            packages = self._parse_packages(commands)
+            run.packages = packages
+
+        except ValueError as error:
+            run.error = DockerError(
+                type=type(error).__name__,
+                message=str(error),
+            )
+
+        return run
+
+    def _parse_runs(
+        self,
+        instructions: List[Command],
+    ) -> List[DockerfileRun]:
+        runs: List[DockerfileRun] = []
 
         for instruction in instructions:
-            number = instruction.start_line
+            is_run_instruction = (
+                instruction.cmd.upper()
+                == DockerInstruction.RUN
+            )
 
-            if instruction.cmd.upper() == DockerInstruction.FROM:
-                stage_index += 1
-
-            if instruction.cmd.upper() != DockerInstruction.RUN:
+            if not is_run_instruction:
                 continue
 
-            current_stage = stage_index if stage_index >= 0 else None
+            run = self._parse_run(instruction)
+            runs.append(run)
 
-            try:
-                packages = self._parse_packages(instruction)
+        return runs
 
-            except ValueError as error:
-                packages = [DockerfilePackage(
-                    line=number,
-                    stage=current_stage,
-                    error=DockerError(
-                        type=type(error).__name__,
-                        message=str(error),
-                    ),
-                )]
+    def _parse_file(self, filepath: Path) -> DockerfileResult:
+        instructions = parse_file(str(filepath))
 
-            for package in packages:
-                package.stage = current_stage
+        stages = self._parse_stages(instructions)
+        runs = self._parse_runs(instructions)
 
-            result.packages.extend(packages)
+        result = DockerfileResult(
+            file=filepath,
+            stages=stages,
+            runs=runs,
+        )
 
         return result
 

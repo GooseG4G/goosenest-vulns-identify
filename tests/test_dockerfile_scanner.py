@@ -21,6 +21,12 @@ class DockerfileScannerTests(unittest.TestCase):
         (self.root / "Dockerfile").write_text(source, encoding="utf-8")
         return self.scanner.exec(self.root)[0]
 
+    def packages(self, result):
+        return [
+            package for run in result.runs
+            for package in run.packages
+        ]
+
     def test_stages_and_multiline_install(self):
         result = self.scan(
             "FROM --platform=linux/amd64 debian:12 AS base\n"
@@ -30,22 +36,51 @@ class DockerfileScannerTests(unittest.TestCase):
             'RUN ["apt-get", "install", "nano"]\n'
         )
         self.assertIsNone(result.error)
-        self.assertEqual([item.reference for item in result.stages], ["debian:12", "base"])
+        self.assertEqual(
+            [item.reference for item in result.stages],
+            [
+                "FROM --platform=linux/amd64 debian:12 AS base",
+                "FROM base AS final",
+            ],
+        )
         self.assertEqual(result.stages[0].image.name, "debian")
         self.assertEqual(result.stages[0].image.tag, "12")
         self.assertIsNone(result.stages[1].image)
-        self.assertEqual([item.name for item in result.packages], ["curl", "ca-certificates", "nano"])
-        self.assertEqual(result.packages[0].version, "1:2.3-4")
-        self.assertTrue(result.packages[0].pinned)
-        self.assertFalse(result.packages[1].pinned)
-        self.assertEqual(result.packages[0].line, 2)
-        self.assertEqual(result.packages[-1].stage, 1)
+        packages = self.packages(result)
+        self.assertEqual([item.name for item in packages], ["curl", "ca-certificates", "nano"])
+        self.assertEqual(packages[0].version, "1:2.3-4")
+        self.assertTrue(packages[0].pinned)
+        self.assertFalse(packages[1].pinned)
+        self.assertEqual(result.runs[0].line, 2)
+        self.assertEqual(
+            [run.reference for run in result.runs],
+            [
+                "RUN apt-get update && apt-get install -y curl=1:2.3-4  ca-certificates $PACKAGES",
+                'RUN ["apt-get", "install", "nano"]',
+            ],
+        )
 
-    def test_package_error_does_not_stop_file(self):
+    def test_stage_sources_and_aliases(self):
+        result = self.scan(
+            "FROM python:3.12 AS base\n"
+            "FROM base AS final\n"
+            "FROM final\n"
+            "FROM nginx:1.27\n"
+        )
+        self.assertIsNone(result.error)
+        self.assertEqual([stage.alias for stage in result.stages], ["base", "final", None, None])
+        self.assertIsNone(result.stages[1].image)
+        self.assertIsNone(result.stages[2].image)
+        self.assertEqual(result.stages[3].image.name, "nginx")
+        self.assertEqual(result.stages[3].image.tag, "1.27")
+
+    def test_package_values_are_extracted_without_validation(self):
         result = self.scan("FROM debian:12\nRUN apt install bad=good vim\nRUN apt install nano\n")
         self.assertIsNone(result.error)
-        self.assertIsNotNone(result.packages[0].error)
-        self.assertEqual([item.name for item in result.packages[1:]], ["vim", "nano"])
+        packages = self.packages(result)
+        self.assertEqual([item.name for item in packages], ["bad", "vim", "nano"])
+        self.assertEqual(packages[0].version, "good")
+        self.assertTrue(packages[0].pinned)
 
     def test_from_scratch_variable_and_digest(self):
         digest = "sha256:" + "a" * 64
@@ -56,9 +91,9 @@ class DockerfileScannerTests(unittest.TestCase):
         )
         self.assertIsNone(result.error)
         self.assertIsNone(result.stages[0].image)
-        self.assertEqual(result.stages[0].reference, "scratch")
+        self.assertEqual(result.stages[0].reference, "FROM scratch AS empty")
         self.assertIsNone(result.stages[1].image)
-        self.assertEqual(result.stages[1].reference, "$BASE")
+        self.assertEqual(result.stages[1].reference, "FROM $BASE AS dynamic")
         self.assertEqual(result.stages[2].image.registry, "registry.example")
         self.assertEqual(result.stages[2].image.namespace, "team")
         self.assertEqual(result.stages[2].image.digest, digest)
@@ -66,9 +101,9 @@ class DockerfileScannerTests(unittest.TestCase):
     def test_invalid_from_does_not_stop_later_stage(self):
         result = self.scan("FROM debian:12 WRONG base\nFROM scratch\n")
         self.assertIsNotNone(result.stages[0].error)
-        self.assertEqual(result.stages[1].reference, "scratch")
+        self.assertEqual(result.stages[1].reference, "FROM scratch")
 
-    def test_complex_commands_are_skipped(self):
+    def test_conditional_packages_are_collected_and_dynamic_values_skipped(self):
         result = self.scan(
             "FROM debian:12\n"
             "RUN echo apt install fake\n"
@@ -77,7 +112,62 @@ class DockerfileScannerTests(unittest.TestCase):
             "RUN apt install -o option=value fake\n"
             "RUN apt install $PACKAGES curl=1.* vim\n"
         )
-        self.assertEqual([item.name for item in result.packages], ["vim"])
+        self.assertEqual([item.name for item in self.packages(result)], ["fake", "vim"])
+
+    def test_shell_ast_handles_quotes_and_command_boundaries(self):
+        result = self.scan(
+            "FROM debian:12\n"
+            'RUN echo "if; apt install fake && then" && apt-get -y install "curl=7.88.1"; apt install nano\n'
+        )
+        packages = self.packages(result)
+        self.assertEqual([item.name for item in packages], ["curl", "nano"])
+        self.assertEqual(packages[0].version, "7.88.1")
+
+    def test_commands_in_operators_functions_and_redirects(self):
+        result = self.scan(
+            "FROM debian:12\n"
+            "RUN apt install curl || apt install wget; apt install nano & wait\n"
+            "RUN echo input | apt install vim > /tmp/log\n"
+            "RUN setup() { apt install git; }\n"
+        )
+        self.assertIsNone(result.error)
+        self.assertEqual(
+            [item.name for item in self.packages(result)],
+            ["curl", "wget", "nano", "vim", "git"],
+        )
+
+    def test_json_shell_commands_are_not_expanded(self):
+        import json
+
+        for executable in ("sh", "bash", "/bin/sh", "/usr/bin/bash"):
+            with self.subTest(executable=executable):
+                arguments = [executable, "-c", "apt update && apt install curl", "apt install fake"]
+                result = self.scan("FROM debian:12\nRUN " + json.dumps(arguments) + "\n")
+                self.assertEqual(self.packages(result), [])
+
+    def test_shell_form_with_explicit_shell(self):
+        result = self.scan(
+            "FROM debian:12\n"
+            'RUN sh -c "bash -c \'apt install curl\'"\n'
+        )
+        self.assertEqual(self.packages(result), [])
+
+    def test_shell_error_is_scoped_to_run(self):
+        result = self.scan(
+            "FROM debian:12\n"
+            'RUN apt install "unterminated\n'
+            "RUN apt install nano\n"
+        )
+        self.assertIsNone(result.error)
+        self.assertEqual(result.runs[0].error.type, "ValueError")
+        self.assertEqual([item.name for item in result.runs[1].packages], ["nano"])
+
+    def test_unknown_option_does_not_return_partial_arguments(self):
+        result = self.scan(
+            "FROM debian:12\n"
+            "RUN apt install curl -o option=value fake && apt install nano\n"
+        )
+        self.assertEqual([item.name for item in self.packages(result)], ["nano"])
 
     def test_custom_path_pattern_and_file_error(self):
         scanner = get_dockerfile_scanner(

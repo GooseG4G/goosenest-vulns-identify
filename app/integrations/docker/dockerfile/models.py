@@ -6,9 +6,10 @@ from pydantic import BaseModel, Field
 from ..models import DockerError, DockerImage
 
 __all__ = [
-    "DockerfileStage", 
-    "DockerfilePackage", 
-    "DockerfileResult"
+    "DockerfileStage",
+    "DockerfileRun",
+    "DockerfileAptPackage",
+    "DockerfileResult",
 ]
 
 
@@ -20,10 +21,10 @@ class DockerfileStage(BaseModel):
 
     reference: Optional[str] = Field(
         default=None,
-        description="Base image or previous stage reference, without variable expansion",
+        description="Original FROM instruction",
     )
 
-    name: Optional[str] = Field(
+    alias: Optional[str] = Field(
         default=None,
         description="Stage alias declared with AS",
     )
@@ -39,17 +40,7 @@ class DockerfileStage(BaseModel):
     )
 
 
-class DockerfilePackage(BaseModel):
-    line: int = Field(
-        ...,
-        description="One-based line number of the RUN instruction",
-    )
-
-    stage: Optional[int] = Field(
-        default=None,
-        description="Zero-based index of the build stage",
-    )
-
+class DockerfileAptPackage(BaseModel):
     name: Optional[str] = Field(
         default=None,
         description="Package name, optionally including architecture",
@@ -65,9 +56,26 @@ class DockerfilePackage(BaseModel):
         description="Whether the declaration pins an exact version, when known",
     )
 
+
+class DockerfileRun(BaseModel):
+    line: int = Field(
+        ...,
+        description="One-based line number of the RUN instruction",
+    )
+
+    reference: str = Field(
+        ...,
+        description="Original RUN instruction",
+    )
+
+    packages: List[DockerfileAptPackage] = Field(
+        default_factory=list,
+        description="Debian packages requested by supported install commands",
+    )
+
     error: Optional[DockerError] = Field(
         default=None,
-        description="Error encountered while parsing the package",
+        description="Error parsing the RUN instruction",
     )
 
 
@@ -82,9 +90,9 @@ class DockerfileResult(BaseModel):
         description="Build stages in declaration order",
     )
 
-    packages: List[DockerfilePackage] = Field(
+    runs: List[DockerfileRun] = Field(
         default_factory=list,
-        description="Debian packages requested by supported install commands",
+        description="RUN instructions in declaration order",
     )
 
     error: Optional[DockerError] = Field(
