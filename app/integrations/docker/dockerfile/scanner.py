@@ -6,7 +6,6 @@ import tree_sitter_bash
 from dockerfile import Command, GoIOError, GoParseError, parse_file
 from tree_sitter import Language, Parser, Query, QueryCursor
 
-from ..models import DockerError, DockerImage
 from .enums import DockerInstruction
 from .models import (
     DockerfileAptPackage,
@@ -14,6 +13,9 @@ from .models import (
     DockerfileRun,
     DockerfileStage,
 )
+
+from ..models import DockerError
+
 from .settings import DockerfileSettings
 
 __all__ = ["DockerfileScanner"]
