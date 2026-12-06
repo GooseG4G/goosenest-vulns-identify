@@ -1,4 +1,5 @@
 import re
+
 from pathlib import Path
 from typing import ClassVar, List, Pattern, Set, Tuple, Union
 
@@ -6,7 +7,6 @@ import tree_sitter_bash
 from dockerfile import Command, GoIOError, GoParseError, parse_file
 from tree_sitter import Language, Parser, Query, QueryCursor
 
-from .enums import DockerInstruction
 from .models import (
     DockerfileAptPackage,
     DockerfileResult,
@@ -14,9 +14,10 @@ from .models import (
     DockerfileStage,
 )
 
-from ..models import DockerError
-
+from .enums import DockerInstruction
 from .settings import DockerfileSettings
+
+from ..models import DockerError
 
 __all__ = ["DockerfileScanner"]
 
