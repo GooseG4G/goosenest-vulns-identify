@@ -1,9 +1,9 @@
 import re
+import tree_sitter_bash
 
 from pathlib import Path
 from typing import ClassVar, List, Pattern, Set, Tuple, Union
 
-import tree_sitter_bash
 from dockerfile import Command, GoIOError, GoParseError, parse_file
 from tree_sitter import Language, Parser, Query, QueryCursor
 
