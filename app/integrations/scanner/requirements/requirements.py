@@ -6,7 +6,6 @@ from typing import List, Optional, Pattern
 from packaging.requirements import Requirement
 
 from .models import (
-    RequirementError,
     RequirementsScan
 )
 
@@ -15,8 +14,9 @@ from .settings import (
     get_requirements_settings,
 )
 
+from ..models import ScanError
 from ..scanner import Scanner
-from ..packages.declarations.models import PackageDeclaration
+from ..packages.declarations.models import PackageDeclarationScan
 
 __all__ = ["RequirementsScanner", "get_requirements_scanner"]
 
@@ -56,7 +56,7 @@ class RequirementsScanner(Scanner):
 
         return None
 
-    def _parse_line(self, line: str, number: int) -> Optional[PackageDeclaration]:
+    def _parse_line(self, line: str, number: int) -> Optional[PackageDeclarationScan]:
         line = line.strip()
 
         if not line:
@@ -67,7 +67,7 @@ class RequirementsScanner(Scanner):
 
         line, *_ = re.split(r"\s+#", line, maxsplit=1)
 
-        package = PackageDeclaration(line=number)
+        package = PackageDeclarationScan(line=number)
         requirement = Requirement(line.strip())
 
         package.name = requirement.name
@@ -82,7 +82,7 @@ class RequirementsScanner(Scanner):
         return package
 
     def _parse_file(self, filepath: Path) -> RequirementsScan:
-        packages: List[PackageDeclaration] = []
+        packages: List[PackageDeclarationScan] = []
 
         lines = (
             filepath.read_text(encoding="utf-8-sig")
@@ -94,9 +94,9 @@ class RequirementsScanner(Scanner):
                 package = self._parse_line(line, number)
 
             except ValueError as error:
-                package = PackageDeclaration(
+                package = PackageDeclarationScan(
                     line=number,
-                    error=RequirementError(
+                    error=ScanError(
                         type=type(error).__name__,
                         message=str(error),
                     ),
@@ -108,7 +108,7 @@ class RequirementsScanner(Scanner):
             packages.append(package)
 
         result = RequirementsScan(
-            file=filepath,
+            path=filepath,
             packages=packages
         )
 
@@ -143,8 +143,8 @@ class RequirementsScanner(Scanner):
 
             except (OSError, UnicodeError) as error:
                 result = RequirementsScan(
-                    file=filepath,
-                    error=RequirementError(
+                    path=filepath,
+                    error=ScanError(
                         type=type(error).__name__,
                         message=str(error),
                     ),

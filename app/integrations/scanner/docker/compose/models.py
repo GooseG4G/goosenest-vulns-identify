@@ -1,9 +1,12 @@
+from ...files.models import FileScan
 from pathlib import Path
 from typing import Dict, List, Optional
 from pydantic import BaseModel, ConfigDict, Field
 
 from ..enums import DockerPortProtocol, DockerVolumeType
-from ..models import DockerError, DockerImage
+from ..models import DockerImage
+
+from ...models import ScanError, ScanResult
 
 __all__ = [
     "DockerComposeBuild",
@@ -11,7 +14,7 @@ __all__ = [
     "DockerComposePort",
     "DockerComposeService",
     "DockerComposeConfig",
-    "DockerComposeResult",
+    "DockerComposeScan",
 ]
 
 
@@ -120,20 +123,10 @@ class DockerComposeConfig(BaseModel):
     )
 
 
-class DockerComposeResult(BaseModel):
+class DockerComposeScan(FileScan):
     model_config = ConfigDict(extra="ignore")
-
-    file: Path = Field(
-        ...,
-        description="Path to the Compose file",
-    )
 
     config: Optional[DockerComposeConfig] = Field(
         default=None,
         description="Normalized configuration containing valid services",
-    )
-
-    error: Optional[DockerError] = Field(
-        default=None,
-        description="Error running Compose or reading its output",
     )

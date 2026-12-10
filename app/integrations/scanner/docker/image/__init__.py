@@ -2,24 +2,12 @@
 
 from .image import get_docker_image_scanner
 from .models import (
-    DockerImageAptPackage,
-    DockerImageAptResult,
-    DockerImageApkPackage,
-    DockerImageApkResult,
-    DockerImagePipPackage,
-    DockerImagePipResult,
-    DockerImageResult,
+    DockerImageScan,
 )
-from .scanner import DockerImageScanner
+from .image import DockerImageScanner
 
 __all__ = [
-    "DockerImageAptPackage",
-    "DockerImageAptResult",
-    "DockerImageApkPackage",
-    "DockerImageApkResult",
-    "DockerImagePipPackage",
-    "DockerImagePipResult",
-    "DockerImageResult",
+    "DockerImageScan",
     "DockerImageScanner",
     "get_docker_image_scanner",
 ]

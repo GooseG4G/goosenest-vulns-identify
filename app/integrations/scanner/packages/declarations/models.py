@@ -1,12 +1,19 @@
+
 from pydantic import Field
 from typing import List, Optional
 
-from ..models import ScanPackage
+from ..models import PackageScan
 
-__all__ = ["PackageDeclaration"]
+from ...models import ScanResult
+from ...lines.models import LineScan
+
+__all__ = [
+    "PackageDeclarationScan",
+    "PackageDeclarationsScan",
+]
 
 
-class PackageDeclaration(ScanPackage):
+class PackageDeclarationScan(LineScan, PackageScan):
     pinned: Optional[bool] = Field(
         default=None,
         description="Whether the declaration pins an exact version, when known",
@@ -16,3 +23,10 @@ class PackageDeclaration(ScanPackage):
         default_factory=list,
         description="Package version constraints",
     )
+
+class PackageDeclarationsScan(ScanResult):
+    packages: List[PackageDeclarationScan] = Field(
+        default_factory=list,
+        description="Scanned package declarations",
+    )
+

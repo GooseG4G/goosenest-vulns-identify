@@ -61,9 +61,9 @@ class RequirementsScannerTests(unittest.TestCase):
         self.write("ignored", "requirements.txt.bak")
         (self.root / "directory" / "requirements.txt").mkdir(parents=True)
         results = self.scanner.exec(self.root)
-        self.assertEqual([r.file.relative_to(self.root).as_posix() for r in results],
+        self.assertEqual([r.path.relative_to(self.root).as_posix() for r in results],
                          ["requirements.txt", "sub/requirements.txt"])
-        self.assertTrue(all(r.file.is_absolute() for r in results))
+        self.assertTrue(all(r.path.is_absolute() for r in results))
 
     def test_bad_lines_do_not_stop_file(self):
         self.write("a==1\n-r other.txt\nb==1,!=1\nc @ https://example.com/c.whl\nd>=2\n")

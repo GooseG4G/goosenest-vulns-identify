@@ -1,19 +1,19 @@
 import re
 from typing import Any, ClassVar, Optional, Pattern
 from pydantic import BaseModel, Field, model_validator
-from ..models import ScanError as DockerError
+from ..models import ScanError, ScanResult
 
 from .enums import DockerPortProtocol, DockerVolumeType
 
 __all__ = [
-    "DockerError",
+    "ScanError",
     "DockerImage",
     "DockerVolume",
     "DockerPort",
 ]
 
 
-class DockerImage(BaseModel):
+class DockerImage(ScanResult):
     _validation_pattern: ClassVar[Pattern[str]] = re.compile(
         r"^(?:(?P<registry>(?=(?:[^/]*[.:][^/]*|localhost)/)[^/]+)/)?"
         r"(?:(?P<namespace>.+)/)?"
@@ -52,11 +52,6 @@ class DockerImage(BaseModel):
         description="Explicitly specified image digest",
     )
 
-    error: Optional[DockerError] = Field(
-        default=None,
-        description="Error encountered while parsing the image reference",
-    )
-
     @model_validator(mode="before")
     @classmethod
     def validate_model(cls, values: Any) -> Any:
@@ -67,7 +62,7 @@ class DockerImage(BaseModel):
         matches = pattern.fullmatch(values)
 
         if matches is None:
-            error = DockerError(
+            error = ScanError(
                 type="ValueError",
                 message="Invalid image reference",
             )

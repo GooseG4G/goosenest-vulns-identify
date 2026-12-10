@@ -1,17 +1,19 @@
+from ..files.models import FileScan
+from ..lines.models import LineScan
 from pathlib import Path
 from typing import List, Optional
 
 from pydantic import BaseModel, Field
-from ..models import ScanError as EnvironmentError
+from ..models import ScanError, ScanResult
 
 __all__ = [
-    "EnvironmentError", 
+    "ScanError", 
     "EnvironmentVariable", 
-    "EnvironmentResult"
+    "EnvironmentScan"
 ]
 
 
-class EnvironmentVariable(BaseModel):
+class EnvironmentVariable(LineScan):
     key: Optional[str] = Field(
         default=None,
         description="Variable name, when parsed successfully",
@@ -22,29 +24,9 @@ class EnvironmentVariable(BaseModel):
         description="Literal variable value without interpolation",
     )
 
-    line: int = Field(
-        ...,
-        description="One-based starting line number of the variable binding",
-    )
 
-    error: Optional[EnvironmentError] = Field(
-        default=None,
-        description="Error encountered while parsing the variable",
-    )
-
-
-class EnvironmentResult(BaseModel):
-    file: Path = Field(
-        ...,
-        description="Path to the env file",
-    )
-
+class EnvironmentScan(FileScan):
     variables: List[EnvironmentVariable] = Field(
         default_factory=list,
         description="Variables in source order, including duplicate names",
-    )
-
-    error: Optional[EnvironmentError] = Field(
-        default=None,
-        description="Error encountered while reading the env file",
     )

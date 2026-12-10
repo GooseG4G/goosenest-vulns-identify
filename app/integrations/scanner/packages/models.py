@@ -1,12 +1,15 @@
 from pydantic import Field
-from typing import Optional
+from typing import List, Optional
 
 from ..models import ScanResult
 
-__all__ = ["ScanPackage"]
+__all__ = [
+    "PackageScan", 
+    "PackagesScan"
+]
 
 
-class ScanPackage(ScanResult):
+class PackageScan(ScanResult):
     name: Optional[str] = Field(
         default=None,
         description="Package name, when available",
@@ -15,5 +18,11 @@ class ScanPackage(ScanResult):
     version: Optional[str] = Field(
         default=None,
         description="Exact package version, when available",
+    )
+
+class PackagesScan(ScanResult):
+    packages: List[PackageScan] = Field(
+        default_factory=list,
+        description="Scanned packages",
     )
 

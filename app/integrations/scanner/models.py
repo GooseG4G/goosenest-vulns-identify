@@ -20,11 +20,6 @@ class ScanError(BaseModel):
 
 
 class ScanResult(BaseModel):
-    line: Optional[int] = Field(
-        default=None,
-        description="One-based line number, when available",
-    )
-
     error: Optional[ScanError] = Field(
         default=None,
         description="Error encountered while scanning",
