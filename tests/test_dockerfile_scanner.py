@@ -6,8 +6,8 @@ from tempfile import TemporaryDirectory
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "app"))
 
-from integrations.docker.dockerfile.dockerfile import get_dockerfile_scanner
-from integrations.docker.dockerfile.settings import DockerfileSettings
+from integrations.scanner.docker.dockerfile.dockerfile import get_dockerfile_scanner
+from integrations.scanner.docker.dockerfile.settings import DockerfileSettings
 
 
 class DockerfileScannerTests(unittest.TestCase):
@@ -172,7 +172,7 @@ class DockerfileScannerTests(unittest.TestCase):
     def test_custom_path_pattern_and_file_error(self):
         scanner = get_dockerfile_scanner(
             DockerfileSettings(_env_file=None),
-            path_patterns=[re.compile(r"custom$")],
+            include=[re.compile(r"custom$")],
         )
         (self.root / "custom").write_bytes(bytes([255]))
         result = scanner.exec(self.root)[0]

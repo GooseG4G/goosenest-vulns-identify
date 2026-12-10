@@ -9,9 +9,9 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "app"))
 
-from integrations.requirements.scanner import RequirementsScanner
-from integrations.requirements.requirements import get_requirements_scanner
-from integrations.requirements.settings import RequirementsSettings, get_requirements_settings
+from integrations.scanner.requirements.requirements import RequirementsScanner
+from integrations.scanner.requirements.requirements import get_requirements_scanner
+from integrations.scanner.requirements.settings import RequirementsSettings, get_requirements_settings
 
 
 class RequirementsScannerTests(unittest.TestCase):
@@ -20,7 +20,7 @@ class RequirementsScannerTests(unittest.TestCase):
         self.addCleanup(self.temp.cleanup)
         self.root = Path(self.temp.name)
         self.scanner = RequirementsScanner(RequirementsSettings(
-            _env_file=None, REQUIREMENT_PATH_PATTERNS=[r"(^|[\\/])requirements\.txt$"],
+            _env_file=None, REQUIREMENT_INCLUDE=[r"(^|[\\/])requirements\.txt$"],
         ))
 
     def write(self, text, name="requirements.txt", encoding="utf-8"):
@@ -111,11 +111,11 @@ class RequirementsScannerTests(unittest.TestCase):
     def test_overrides_and_environment(self):
         self.write("a", "dependencies.txt")
         original = self.scanner.settings
-        with patch.dict(os.environ, {"REQUIREMENT_PATH_PATTERNS": json.dumps(["wrong"])}):
-            scanner = get_requirements_scanner(original, path_patterns=[re.compile(r"dependencies\.txt$")])
+        with patch.dict(os.environ, {"REQUIREMENT_INCLUDE": json.dumps(["wrong"])}):
+            scanner = get_requirements_scanner(original, include=[re.compile(r"dependencies\.txt$")])
             self.assertEqual(len(scanner.exec(self.root)), 1)
-            self.assertEqual(get_requirements_scanner(original, path_patterns=[]).exec(self.root), [])
-        self.assertEqual(original.path_patterns[0].pattern, r"(^|[\\/])requirements\.txt$")
+            self.assertEqual(get_requirements_scanner(original, include=[]).exec(self.root), [])
+        self.assertEqual(original.include[0].pattern, r"(^|[\\/])requirements\.txt$")
 
     def test_settings_cache(self):
         get_requirements_settings.cache_clear()

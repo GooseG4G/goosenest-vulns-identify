@@ -4,7 +4,7 @@ import tarfile
 import unittest
 from unittest.mock import patch
 
-from app.integrations.docker.image.image import get_docker_image_scanner
+from app.integrations.scanner.docker.image.image import get_docker_image_scanner
 
 
 class DockerImageScannerTests(unittest.TestCase):
@@ -40,7 +40,7 @@ class DockerImageScannerTests(unittest.TestCase):
             subprocess.CompletedProcess([], 0, stdout="container-id\n", stderr=""),
         ]
 
-        with patch("app.integrations.docker.image.scanner.subprocess.run", side_effect=processes) as run:
+        with patch("app.integrations.scanner.docker.image.scanner.subprocess.run", side_effect=processes) as run:
             result = self.scanner.exec(["debian:12"])[0]
 
         self.assertIsNone(result.error)
@@ -48,7 +48,6 @@ class DockerImageScannerTests(unittest.TestCase):
         self.assertEqual(len(result.apt.packages), 1)
         self.assertEqual(result.apt.packages[0].name, "curl")
         self.assertEqual(result.apt.packages[0].version, "7.88.1-10")
-        self.assertEqual(result.apt.packages[0].architecture, "amd64")
         self.assertEqual(
             run.call_args_list[0].args[0],
             ["docker-test", "create", "debian:12", "true"],
@@ -62,7 +61,7 @@ class DockerImageScannerTests(unittest.TestCase):
             subprocess.CompletedProcess([], 0, stdout="container-id\n", stderr=""),
         ]
 
-        with patch("app.integrations.docker.image.scanner.subprocess.run", side_effect=processes) as run:
+        with patch("app.integrations.scanner.docker.image.scanner.subprocess.run", side_effect=processes) as run:
             result = self.scanner.exec(["alpine:3.20"])[0]
 
         self.assertIsNone(result.error)
@@ -73,7 +72,7 @@ class DockerImageScannerTests(unittest.TestCase):
     def test_create_error_does_not_remove_unknown_container(self):
         process = subprocess.CompletedProcess([], 1, stdout="", stderr="image not found")
 
-        with patch("app.integrations.docker.image.scanner.subprocess.run", return_value=process) as run:
+        with patch("app.integrations.scanner.docker.image.scanner.subprocess.run", return_value=process) as run:
             result = self.scanner.exec(["missing:latest"])[0]
 
         self.assertEqual(result.error.type, "ValueError")

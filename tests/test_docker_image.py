@@ -1,6 +1,6 @@
 import unittest
-from app.integrations.docker.models import DockerImage
-from app.integrations.docker.compose.models import DockerComposeConfig
+from app.integrations.scanner.docker.models import DockerImage
+from app.integrations.scanner.docker.compose.models import DockerComposeConfig
 
 
 class DockerImageTests(unittest.TestCase):

@@ -1,12 +1,11 @@
-import argparse
 import asyncio
 import json
 import logging
-from pathlib import Path
+import sys
 
 from loop import get_event_loop
-from tasks.osv.query import query_project_vulnerabilities
-from tasks.project.scan import scan_project_task
+from tasks.collect import collect_task
+from tasks.vulns.osv import osv_vuln_task
 
 logging.basicConfig(
     level=logging.INFO,
@@ -17,26 +16,22 @@ logger = logging.getLogger(__name__)
 
 
 async def main() -> None:
-    parser = argparse.ArgumentParser(description="Scan a project")
-    parser.add_argument("project", type=Path)
-    parser.add_argument("--docker-binary", default="docker")
-    arguments = parser.parse_args()
+    sys.stdout.reconfigure(encoding="utf-8")
 
-    project_result = scan_project_task(
-        project=arguments.project,
-        docker_binary=arguments.docker_binary,
+    collect_result = collect_task()
+
+    osv_result = await osv_vuln_task(
+        images=collect_result.docker_images,
+        requirements=collect_result.requirements,
+        dockerfiles=collect_result.dockerfiles,
     )
 
-    osv_result = await query_project_vulnerabilities(project_result.images)
+    result_json = {
+        "project": collect_result.model_dump(mode="json"),
+        "osv": osv_result.model_dump(mode="json"),
+    }
 
-    print(json.dumps(
-        {
-            "project": project_result.model_dump(mode="json"),
-            "osv": osv_result.model_dump(mode="json"),
-        },
-        ensure_ascii=False,
-        indent=2,
-    ))
+    print(json.dumps(result_json, ensure_ascii=False, indent=2,))
 
 
 if __name__ == "__main__":

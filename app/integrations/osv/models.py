@@ -6,6 +6,8 @@ __all__ = [
     "OsvPackage",
     "OsvQuery",
     "OsvBatchQuery",
+    "OsvReference",
+    "OsvSeverity",
     "OsvVulnerability",
     "OsvQueryResult",
     "OsvBatchResult",
@@ -58,6 +60,30 @@ class OsvBatchQuery(OsvEntity):
     )
 
 
+class OsvReference(OsvEntity):
+    type: str = Field(
+        ...,
+        description="OSV reference category",
+    )
+
+    url: str = Field(
+        ...,
+        description="External vulnerability reference URL",
+    )
+
+
+class OsvSeverity(OsvEntity):
+    type: str = Field(
+        ...,
+        description="Severity scoring system, such as CVSS_V3",
+    )
+
+    score: str = Field(
+        ...,
+        description="Severity score or vector",
+    )
+
+
 class OsvVulnerability(OsvEntity):
     id: str = Field(
         ...,
@@ -74,9 +100,34 @@ class OsvVulnerability(OsvEntity):
         description="Vulnerability summary",
     )
 
+    details: Optional[str] = Field(
+        default=None,
+        description="Detailed vulnerability description",
+    )
+
+    published: Optional[str] = Field(
+        default=None,
+        description="Original publication timestamp",
+    )
+
     modified: Optional[str] = Field(
         default=None,
         description="Last modification timestamp",
+    )
+
+    withdrawn: Optional[str] = Field(
+        default=None,
+        description="Withdrawal timestamp when the vulnerability was withdrawn",
+    )
+
+    references: List[OsvReference] = Field(
+        default_factory=list,
+        description="External vulnerability references",
+    )
+
+    severity: List[OsvSeverity] = Field(
+        default_factory=list,
+        description="CVSS and other severity scores",
     )
 
 
