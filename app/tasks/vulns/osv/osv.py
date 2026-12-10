@@ -2,8 +2,8 @@ import asyncio
 import logging
 from typing import Dict, List, Optional, Tuple
 
-from integrations.scanner.docker.dockerfile.models import DockerfileResult
-from integrations.scanner.docker.image.models import DockerImageResult
+from integrations.scanner.docker.dockerfile.models import DockerfileScan
+from integrations.scanner.docker.image.models import DockerImageScan
 from integrations.osv import get_osv_client
 from integrations.osv.models import (
     OsvBatchQuery,
@@ -29,9 +29,9 @@ __all__ = ["osv_vuln_task"]
 
 
 async def osv_vuln_task(
-    images: List[DockerImageResult],
+    images: List[DockerImageScan],
     requirements: Optional[List[RequirementsScan]] = None,
-    dockerfiles: Optional[List[DockerfileResult]] = None,
+    dockerfiles: Optional[List[DockerfileScan]] = None,
 ) -> OsvVulnerabilityResult:
     queries: Dict[Tuple[str, str, str], OsvQuery] = {}
     sources: Dict[Tuple[str, str, str], List[OsvPackageSource]] = {}
@@ -59,7 +59,7 @@ async def osv_vuln_task(
                 sources[key] = []
 
             source = RequirementPackageSource(
-                file=requirement.file,
+                file=requirement.path,
                 line=package.line,
             )
 
@@ -67,34 +67,39 @@ async def osv_vuln_task(
 
     for dockerfile in dockerfiles or []:
         for run in dockerfile.runs:
-            for package in run.packages:
-                if package.name is None or package.version is None:
-                    continue
+            for manager, ecosystem, scan in (
+                ("apt", "Debian", run.apt),
+                ("pip", "PyPI", run.pip),
+            ):
+                for package in scan.packages:
+                    if package.name is None or package.version is None:
+                        continue
 
-                key = (
-                    "Debian",
-                    package.name,
-                    package.version,
-                )
-
-                if key not in queries:
-                    queries[key] = OsvQuery(
-                        package=OsvPackage(
-                            name=package.name,
-                            ecosystem="Debian",
-                        ),
-                        version=package.version,
+                    key = (
+                        ecosystem,
+                        package.name,
+                        package.version,
                     )
 
-                    sources[key] = []
+                    if key not in queries:
+                        queries[key] = OsvQuery(
+                            package=OsvPackage(
+                                name=package.name,
+                                ecosystem=ecosystem,
+                            ),
+                            version=package.version,
+                        )
 
-                source = DockerfilePackageSource(
-                    file=dockerfile.file,
-                    line=run.line,
-                    reference=run.reference,
-                )
+                        sources[key] = []
 
-                sources[key].append(source)
+                    source = DockerfilePackageSource(
+                        file=dockerfile.path,
+                        line=run.line,
+                        reference=run.reference,
+                        manager=manager,
+                    )
+
+                    sources[key].append(source)
 
     for image in images:
         for package in image.apt.packages:

@@ -24,7 +24,7 @@ class DockerfileScannerTests(unittest.TestCase):
     def packages(self, result):
         return [
             package for run in result.runs
-            for package in run.packages
+            for package in run.apt.packages
         ]
 
     def test_stages_and_multiline_install(self):
@@ -160,14 +160,71 @@ class DockerfileScannerTests(unittest.TestCase):
         )
         self.assertIsNone(result.error)
         self.assertEqual(result.runs[0].error.type, "ValueError")
-        self.assertEqual([item.name for item in result.runs[1].packages], ["nano"])
+        self.assertEqual([item.name for item in result.runs[1].apt.packages], ["nano"])
 
     def test_unknown_option_does_not_return_partial_arguments(self):
         result = self.scan(
             "FROM debian:12\n"
             "RUN apt install curl -o option=value fake && apt install nano\n"
         )
-        self.assertEqual([item.name for item in self.packages(result)], ["nano"])
+        self.assertEqual([item.name for item in self.packages(result)], [])
+        self.assertIn("Unsupported apt option: -o", result.runs[0].apt.error.message)
+
+    def test_manager_error_discards_earlier_packages_and_keeps_other_manager(self):
+        result = self.scan(
+            "FROM python:3.12\n"
+            "RUN apt install curl && apt install -o bad nano && pip install requests==2.0\n"
+            "RUN pip install flask==3.0 && pip install -r requirements.txt && apt install wget\n"
+        )
+        self.assertEqual(result.runs[0].apt.packages, [])
+        self.assertIsNotNone(result.runs[0].apt.error)
+        self.assertEqual(result.runs[0].pip.packages[0].name, "requests")
+        self.assertEqual(result.runs[1].pip.packages, [])
+        self.assertIsNotNone(result.runs[1].pip.error)
+        self.assertEqual(result.runs[1].apt.packages[0].name, "wget")
+
+    def test_pip_and_apt_are_scanned_separately(self):
+        result = self.scan(
+            "FROM python:3.12\n"
+            'RUN apt install curl=7.0 && pip install "requests==2.32.0" "flask>=3.0"\n'
+            'RUN python -m pip install django==5.0\n'
+            'RUN ["pip3", "install", "click==8.1"]\n'
+        )
+        run = result.runs[0]
+        self.assertEqual([(item.name, item.version) for item in run.apt.packages], [("curl", "7.0")])
+        self.assertEqual([(item.name, item.version) for item in run.pip.packages], [("requests", "2.32.0"), ("flask", None)])
+        self.assertEqual(run.pip.packages[1].specifier, [">=3.0"])
+        self.assertEqual(result.runs[1].pip.packages[0].name, "django")
+        self.assertEqual(result.runs[2].pip.packages[0].name, "click")
+
+    def test_pip_install_flags_are_skipped(self):
+        result = self.scan(
+            "FROM python:3.12\n"
+            "RUN pip install --no-cache-dir requests==2.32.0 --no-deps\n"
+        )
+        packages = result.runs[0].pip.packages
+        self.assertEqual([(package.name, package.version) for package in packages], [("requests", "2.32.0")])
+
+    def test_pip_unsupported_options_do_not_create_partial_results(self):
+        result = self.scan(
+            "FROM python:3.12\n"
+            "RUN pip install requests==2.0 -r requirements.txt && apt install curl\n"
+        )
+        self.assertEqual(result.runs[0].pip.packages, [])
+        self.assertIn("Unsupported pip option: -r", result.runs[0].pip.error.message)
+        self.assertEqual(result.runs[0].apt.packages[0].name, "curl")
+
+    def test_missing_install_command_has_empty_packages(self):
+        result = self.scan(
+            "FROM python:3.12\n"
+            "RUN apt-get update && pip --version\n"
+            "RUN pip install -r requirements.txt\n"
+        )
+        self.assertEqual(result.runs[0].apt.packages, [])
+        self.assertEqual(result.runs[0].pip.packages, [])
+        self.assertEqual(result.runs[1].apt.packages, [])
+        self.assertEqual(result.runs[1].pip.packages, [])
+        self.assertIn("Unsupported pip option: -r", result.runs[1].pip.error.message)
 
     def test_custom_path_pattern_and_file_error(self):
         scanner = get_dockerfile_scanner(

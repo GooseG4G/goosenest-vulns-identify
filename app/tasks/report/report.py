@@ -95,6 +95,9 @@ def _format_source(
 
     if isinstance(source, DockerfilePackageSource):
         path = _get_relative_path(source.file, project_root)
+        if source.reference is None:
+            return f"`{path}:{source.line}`"
+
         reference = source.reference.replace("`", "'")
 
         return (

@@ -3,9 +3,9 @@ from typing import List
 
 from pydantic import BaseModel, Field
 
-from integrations.scanner.docker.compose.models import DockerComposeResult
-from integrations.scanner.docker.dockerfile.models import DockerfileResult
-from integrations.scanner.docker.image.models import DockerImageResult
+from integrations.scanner.docker.compose.models import DockerComposeScan
+from integrations.scanner.docker.dockerfile.models import DockerfileScan
+from integrations.scanner.docker.image.models import DockerImageScan
 from integrations.scanner.requirements.models import RequirementsScan
 
 __all__ = ["CollectResult"]
@@ -22,17 +22,17 @@ class CollectResult(BaseModel):
         description="Requirements file scan results",
     )
 
-    dockerfiles: List[DockerfileResult] = Field(
+    dockerfiles: List[DockerfileScan] = Field(
         default_factory=list,
         description="Dockerfile scan results",
     )
 
-    docker_compose: List[DockerComposeResult] = Field(
+    docker_compose: List[DockerComposeScan] = Field(
         default_factory=list,
         description="Docker Compose scan results",
     )
 
-    docker_images: List[DockerImageResult] = Field(
+    docker_images: List[DockerImageScan] = Field(
         default_factory=list,
         description="Docker image scan results",
     )

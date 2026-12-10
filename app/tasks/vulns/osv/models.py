@@ -1,5 +1,5 @@
 from pathlib import Path
-from typing import List, Literal, Union
+from typing import List, Literal, Optional, Union
 
 from pydantic import BaseModel, Field
 
@@ -48,12 +48,12 @@ class DockerfilePackageSource(BaseModel):
         description="One-based RUN instruction line number",
     )
 
-    reference: str = Field(
-        ...,
+    reference: Optional[str] = Field(
+        default=None,
         description="Original RUN instruction",
     )
 
-    manager: Literal["apt"] = Field(
+    manager: Literal["apt", "pip"] = Field(
         default="apt",
         description="Package manager used by the instruction",
     )

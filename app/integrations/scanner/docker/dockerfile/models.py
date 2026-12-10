@@ -1,24 +1,20 @@
-from pathlib import Path
+from ...files.models import FileScan
+from ...lines.models import LineScan
 from typing import List, Optional
 
-from pydantic import BaseModel, Field
+from pydantic import Field
 
-from ..models import DockerError, DockerImage
-from ...packages.declarations.models import PackageDeclaration
+from ..models import DockerImage
+from ...packages.declarations.models import PackageDeclarationsScan
 
 __all__ = [
     "DockerfileStage",
     "DockerfileRun",
-    "DockerfileResult",
+    "DockerfileScan",
 ]
 
 
-class DockerfileStage(BaseModel):
-    line: int = Field(
-        ...,
-        description="One-based line number of the FROM instruction",
-    )
-
+class DockerfileStage(LineScan):
     reference: Optional[str] = Field(
         default=None,
         description="Original FROM instruction",
@@ -34,40 +30,25 @@ class DockerfileStage(BaseModel):
         description="Parsed reference syntax without resolving stage aliases; absent for scratch and variables",
     )
 
-    error: Optional[DockerError] = Field(
+
+class DockerfileRun(LineScan):
+    reference: Optional[str] = Field(
         default=None,
-        description="Error parsing the FROM instruction",
-    )
-
-
-class DockerfileRun(BaseModel):
-    line: int = Field(
-        ...,
-        description="One-based line number of the RUN instruction",
-    )
-
-    reference: str = Field(
-        ...,
         description="Original RUN instruction",
     )
 
-    packages: List[PackageDeclaration] = Field(
-        default_factory=list,
-        description="Debian packages requested by supported install commands",
+    apt: PackageDeclarationsScan = Field(
+        default_factory=PackageDeclarationsScan,
+        description="APT package declarations",
     )
 
-    error: Optional[DockerError] = Field(
-        default=None,
-        description="Error parsing the RUN instruction",
+    pip: PackageDeclarationsScan = Field(
+        default_factory=PackageDeclarationsScan,
+        description="pip package declarations",
     )
 
 
-class DockerfileResult(BaseModel):
-    file: Path = Field(
-        ...,
-        description="Path to the Dockerfile",
-    )
-
+class DockerfileScan(FileScan):
     stages: List[DockerfileStage] = Field(
         default_factory=list,
         description="Build stages in declaration order",
@@ -76,9 +57,4 @@ class DockerfileResult(BaseModel):
     runs: List[DockerfileRun] = Field(
         default_factory=list,
         description="RUN instructions in declaration order",
-    )
-
-    error: Optional[DockerError] = Field(
-        default=None,
-        description="Error reading or parsing the Dockerfile",
     )
