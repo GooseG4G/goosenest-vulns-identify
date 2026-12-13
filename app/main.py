@@ -21,9 +21,9 @@ async def main() -> None:
     collect_result = collect_task()
 
     osv_result = await osv_vuln_task(
-        images=collect_result.docker_images,
+        images=collect_result.docker.images,
         requirements=collect_result.requirements,
-        dockerfiles=collect_result.dockerfiles,
+        dockerfiles=collect_result.docker.dockerfiles,
     )
 
     result_json = {

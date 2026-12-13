@@ -3,7 +3,8 @@ from typing import List, Literal, Optional, Union
 
 from pydantic import BaseModel, Field
 
-from integrations.osv.models import OsvQuery, OsvQueryResult
+from integrations.osv.query.models import OsvQueryRequest
+from integrations.osv.query.models import OsvQueryResponse
 
 __all__ = [
     "DockerfilePackageSource",
@@ -84,7 +85,7 @@ OsvPackageSource = Union[
 
 
 class OsvVulnerabilityMatch(BaseModel):
-    query: OsvQuery = Field(
+    query: OsvQueryRequest = Field(
         ...,
         description="Package version query sent to OSV",
     )
@@ -94,7 +95,7 @@ class OsvVulnerabilityMatch(BaseModel):
         description="Locations where the package was discovered",
     )
 
-    result: OsvQueryResult = Field(
+    result: OsvQueryResponse = Field(
         ...,
         description="Vulnerabilities returned for the query",
     )

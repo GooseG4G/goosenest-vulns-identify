@@ -47,6 +47,14 @@ class RequirementsScannerTests(unittest.TestCase):
                 self.assertEqual(package.pinned, version is not None)
                 self.assertEqual(package.name, "example")
 
+    def test_reference_preserves_original_line(self):
+        self.write("  requests==2.0  # note\n  invalid requirement !  # note\n")
+        packages = self.scanner.exec(self.root)[0].packages
+        self.assertEqual(packages[0].reference, "  requests==2.0  # note")
+        self.assertEqual(packages[1].reference, "  invalid requirement !  # note")
+        self.assertIsNone(packages[0].error)
+        self.assertIsNotNone(packages[1].error)
+
     def test_comments_bom_and_line_numbers(self):
         self.write("# heading\n\nrequests==2.32.3 # note\nflask\n", encoding="utf-8-sig")
         packages = self.scanner.exec(self.root)[0].packages

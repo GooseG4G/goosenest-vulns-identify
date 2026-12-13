@@ -5,13 +5,9 @@ from typing import Dict, List, Optional, Tuple
 from integrations.scanner.docker.dockerfile.models import DockerfileScan
 from integrations.scanner.docker.image.models import DockerImageScan
 from integrations.osv import get_osv_client
-from integrations.osv.models import (
-    OsvBatchQuery,
-    OsvBatchResult,
-    OsvPackage,
-    OsvQuery,
-    OsvVulnerability,
-)
+from integrations.osv.query.models import OsvQueryPackage, OsvQueryRequest
+from integrations.osv.query.batch.models import OsvBatchQueryRequest, OsvBatchQueryResponse
+from integrations.osv.vulns.models import OsvVulnEntity
 from integrations.scanner.requirements.models import RequirementsScan
 
 from .models import (
@@ -33,7 +29,7 @@ async def osv_vuln_task(
     requirements: Optional[List[RequirementsScan]] = None,
     dockerfiles: Optional[List[DockerfileScan]] = None,
 ) -> OsvVulnerabilityResult:
-    queries: Dict[Tuple[str, str, str], OsvQuery] = {}
+    queries: Dict[Tuple[str, str, str], OsvQueryRequest] = {}
     sources: Dict[Tuple[str, str, str], List[OsvPackageSource]] = {}
 
     for requirement in requirements or []:
@@ -48,8 +44,8 @@ async def osv_vuln_task(
             )
 
             if key not in queries:
-                queries[key] = OsvQuery(
-                    package=OsvPackage(
+                queries[key] = OsvQueryRequest(
+                    package=OsvQueryPackage(
                         name=package.name,
                         ecosystem="PyPI",
                     ),
@@ -82,8 +78,8 @@ async def osv_vuln_task(
                     )
 
                     if key not in queries:
-                        queries[key] = OsvQuery(
-                            package=OsvPackage(
+                        queries[key] = OsvQueryRequest(
+                            package=OsvQueryPackage(
                                 name=package.name,
                                 ecosystem=ecosystem,
                             ),
@@ -110,8 +106,8 @@ async def osv_vuln_task(
             )
 
             if key not in queries:
-                queries[key] = OsvQuery(
-                    package=OsvPackage(
+                queries[key] = OsvQueryRequest(
+                    package=OsvQueryPackage(
                         name=package.name,
                         ecosystem="Debian",
                     ),
@@ -135,8 +131,8 @@ async def osv_vuln_task(
             )
 
             if key not in queries:
-                queries[key] = OsvQuery(
-                    package=OsvPackage(
+                queries[key] = OsvQueryRequest(
+                    package=OsvQueryPackage(
                         name=package.name,
                         ecosystem="PyPI",
                     ),
@@ -158,7 +154,7 @@ async def osv_vuln_task(
         return result
 
     keys = list(queries)[:1000]
-    batch = OsvBatchQuery(
+    batch = OsvBatchQueryRequest(
         queries=[queries[key] for key in keys],
     )
     client = get_osv_client()
@@ -170,7 +166,7 @@ async def osv_vuln_task(
 
     response.raise_for_status()
 
-    batch_result = OsvBatchResult.model_validate(response.json())
+    batch_result = OsvBatchQueryResponse.model_validate(response.json())
     vulnerability_ids = sorted({
         vulnerability.id
         for query_result in batch_result.results
@@ -182,12 +178,12 @@ async def osv_vuln_task(
         for vulnerability_id in vulnerability_ids
     ))
 
-    vulnerabilities: Dict[str, OsvVulnerability] = {}
+    vulnerabilities: Dict[str, OsvVulnEntity] = {}
 
     for detail_response in detail_responses:
         detail_response.raise_for_status()
 
-        vulnerability = OsvVulnerability.model_validate(
+        vulnerability = OsvVulnEntity.model_validate(
             detail_response.json()
         )
 

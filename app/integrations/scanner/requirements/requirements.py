@@ -57,6 +57,7 @@ class RequirementsScanner(Scanner):
         return None
 
     def _parse_line(self, line: str, number: int) -> Optional[PackageDeclarationScan]:
+        reference = line
         line = line.strip()
 
         if not line:
@@ -67,7 +68,7 @@ class RequirementsScanner(Scanner):
 
         line, *_ = re.split(r"\s+#", line, maxsplit=1)
 
-        package = PackageDeclarationScan(line=number, reference=line.strip())
+        package = PackageDeclarationScan(line=number, reference=reference)
         requirement = Requirement(line.strip())
 
         package.name = requirement.name
@@ -96,7 +97,7 @@ class RequirementsScanner(Scanner):
             except ValueError as error:
                 package = PackageDeclarationScan(
                     line=number,
-                    reference=line.strip(),
+                    reference=line,
                     error=ScanError(
                         type=type(error).__name__,
                         message=str(error),

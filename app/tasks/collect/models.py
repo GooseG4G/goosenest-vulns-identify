@@ -8,7 +8,24 @@ from integrations.scanner.docker.dockerfile.models import DockerfileScan
 from integrations.scanner.docker.image.models import DockerImageScan
 from integrations.scanner.requirements.models import RequirementsScan
 
-__all__ = ["CollectResult"]
+__all__ = ["DockerCollect", "CollectResult"]
+
+
+class DockerCollect(BaseModel):
+    compose: List[DockerComposeScan] = Field(
+        default_factory=list,
+        description="Docker Compose scan results",
+    )
+
+    dockerfiles: List[DockerfileScan] = Field(
+        default_factory=list,
+        description="Dockerfile scan results",
+    )
+
+    images: List[DockerImageScan] = Field(
+        default_factory=list,
+        description="Docker image scan results",
+    )
 
 
 class CollectResult(BaseModel):
@@ -22,17 +39,7 @@ class CollectResult(BaseModel):
         description="Requirements file scan results",
     )
 
-    dockerfiles: List[DockerfileScan] = Field(
-        default_factory=list,
-        description="Dockerfile scan results",
-    )
-
-    docker_compose: List[DockerComposeScan] = Field(
-        default_factory=list,
-        description="Docker Compose scan results",
-    )
-
-    docker_images: List[DockerImageScan] = Field(
-        default_factory=list,
-        description="Docker image scan results",
+    docker: DockerCollect = Field(
+        default_factory=DockerCollect,
+        description="Docker scan results",
     )

@@ -1,7 +1,7 @@
 from pathlib import Path
 from typing import Dict, List, Set, Tuple
 
-from integrations.osv.models import OsvVulnerability
+from integrations.osv.vulns.models import OsvVulnEntity
 from tasks.collect import CollectResult
 from tasks.vulns.osv import (
     DockerfilePackageSource,
@@ -21,7 +21,7 @@ def _truncate(value: str, limit: int = 1000) -> str:
     return f"{value[:limit].rstrip()}…"
 
 
-def _get_vulnerability_id(vulnerability: OsvVulnerability) -> str:
+def _get_vulnerability_id(vulnerability: OsvVulnEntity) -> str:
     identifiers = {
         vulnerability.id,
         *vulnerability.aliases,
@@ -40,7 +40,7 @@ def _get_vulnerability_id(vulnerability: OsvVulnerability) -> str:
     return sorted(identifiers)[0]
 
 
-def _get_severity(vulnerabilities: List[OsvVulnerability]) -> str:
+def _get_severity(vulnerabilities: List[OsvVulnEntity]) -> str:
     levels = {
         "UNKNOWN": 0,
         "LOW": 1,
@@ -153,9 +153,9 @@ def report_task(
         "## Сводка",
         "",
         f"- Requirements-файлы: {len(collect_result.requirements)}",
-        f"- Dockerfile: {len(collect_result.dockerfiles)}",
-        f"- Docker Compose-файлы: {len(collect_result.docker_compose)}",
-        f"- Docker-образы: {len(collect_result.docker_images)}",
+        f"- Dockerfile: {len(collect_result.docker.dockerfiles)}",
+        f"- Docker Compose-файлы: {len(collect_result.docker.compose)}",
+        f"- Docker-образы: {len(collect_result.docker.images)}",
         f"- Найденные уязвимости: {len(findings)}",
         "",
         "## Уязвимости",

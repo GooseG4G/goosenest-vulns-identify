@@ -1,11 +1,8 @@
 import unittest
 from datetime import timedelta
 
-from app.integrations.osv.models import (
-    OsvBatchQuery,
-    OsvPackage,
-    OsvQuery,
-)
+from app.integrations.osv.query.models import OsvQueryPackage, OsvQueryRequest
+from app.integrations.osv.query.batch.models import OsvBatchQueryRequest
 from app.integrations.osv.osv import get_osv_client
 from app.integrations.osv.settings import OsvSettings, get_osv_settings
 
@@ -35,9 +32,9 @@ class OsvTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(settings.transport_timeout, timedelta(seconds=5))
 
     def test_batch_query_serialization(self):
-        query = OsvBatchQuery(queries=[
-            OsvQuery(
-                package=OsvPackage(
+        query = OsvBatchQueryRequest(queries=[
+            OsvQueryRequest(
+                package=OsvQueryPackage(
                     name="curl",
                     ecosystem="Debian:12",
                 ),

@@ -8,7 +8,7 @@ from integrations.scanner.docker.image import get_docker_image_scanner
 from integrations.scanner.requirements import get_requirements_scanner
 from settings import ProjectSettings, get_project_settings
 
-from .models import CollectResult
+from .models import CollectResult, DockerCollect
 
 __all__ = ["collect_task"]
 
@@ -94,9 +94,11 @@ def collect_task(
     result = CollectResult(
         project=project_root,
         requirements=requirement_results,
-        dockerfiles=dockerfile_results,
-        docker_compose=docker_compose_results,
-        docker_images=docker_image_results,
+        docker=DockerCollect(
+            compose=docker_compose_results,
+            dockerfiles=dockerfile_results,
+            images=docker_image_results,
+        ),
     )
 
     logger.info(
