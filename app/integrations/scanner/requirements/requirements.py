@@ -67,7 +67,7 @@ class RequirementsScanner(Scanner):
 
         line, *_ = re.split(r"\s+#", line, maxsplit=1)
 
-        package = PackageDeclarationScan(line=number)
+        package = PackageDeclarationScan(line=number, reference=line.strip())
         requirement = Requirement(line.strip())
 
         package.name = requirement.name
@@ -96,6 +96,7 @@ class RequirementsScanner(Scanner):
             except ValueError as error:
                 package = PackageDeclarationScan(
                     line=number,
+                    reference=line.strip(),
                     error=ScanError(
                         type=type(error).__name__,
                         message=str(error),

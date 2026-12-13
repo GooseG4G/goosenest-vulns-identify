@@ -14,6 +14,11 @@ __all__ = [
 
 
 class PackageDeclarationScan(LineScan, PackageScan):
+    reference: Optional[str] = Field(
+        default=None,
+        description="Original package declaration",
+    )
+
     pinned: Optional[bool] = Field(
         default=None,
         description="Whether the declaration pins an exact version, when known",

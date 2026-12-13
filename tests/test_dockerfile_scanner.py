@@ -103,7 +103,7 @@ class DockerfileScannerTests(unittest.TestCase):
         self.assertIsNotNone(result.stages[0].error)
         self.assertEqual(result.stages[1].reference, "FROM scratch")
 
-    def test_conditional_packages_are_collected_and_dynamic_values_skipped(self):
+    def test_conditional_packages_and_invalid_declarations(self):
         result = self.scan(
             "FROM debian:12\n"
             "RUN echo apt install fake\n"
@@ -112,7 +112,10 @@ class DockerfileScannerTests(unittest.TestCase):
             "RUN apt install -o option=value fake\n"
             "RUN apt install $PACKAGES curl=1.* vim\n"
         )
-        self.assertEqual([item.name for item in self.packages(result)], ["fake", "vim"])
+        packages = self.packages(result)
+        self.assertEqual([item.name for item in packages], ["fake", None, "vim"])
+        self.assertEqual(packages[1].reference, "curl=1.*")
+        self.assertIsNotNone(packages[1].error)
 
     def test_shell_ast_handles_quotes_and_command_boundaries(self):
         result = self.scan(
@@ -168,7 +171,7 @@ class DockerfileScannerTests(unittest.TestCase):
             "RUN apt install curl -o option=value fake && apt install nano\n"
         )
         self.assertEqual([item.name for item in self.packages(result)], [])
-        self.assertIn("Unsupported apt option: -o", result.runs[0].apt.error.message)
+        self.assertIn("Unexpected apt option: -o", result.runs[0].apt.error.message)
 
     def test_manager_error_discards_earlier_packages_and_keeps_other_manager(self):
         result = self.scan(
@@ -197,6 +200,29 @@ class DockerfileScannerTests(unittest.TestCase):
         self.assertEqual(result.runs[1].pip.packages[0].name, "django")
         self.assertEqual(result.runs[2].pip.packages[0].name, "click")
 
+    def test_invalid_pip_declaration_is_reported_per_package(self):
+        result = self.scan(
+            "FROM python:3.12\n"
+            "RUN apt install curl && pip install requests==2.0 invalid@@\n"
+        )
+        run = result.runs[0]
+        self.assertEqual([package.name for package in run.apt.packages], ["curl"])
+        self.assertIsNone(run.pip.error)
+        self.assertEqual(run.pip.packages[0].name, "requests")
+        self.assertEqual(run.pip.packages[1].reference, "invalid@@")
+        self.assertIsNotNone(run.pip.packages[1].error)
+
+    def test_pip_declaration_errors_do_not_stop_other_packages(self):
+        result = self.scan(
+            "FROM python:3.12\n"
+            'RUN pip install "broken==2.0,>=3.0" requests==2.0\n'
+        )
+        packages = result.runs[0].pip.packages
+        self.assertEqual(packages[0].reference, "broken==2.0,>=3.0")
+        self.assertIsNotNone(packages[0].error)
+        self.assertEqual(packages[1].name, "requests")
+        self.assertIsNone(result.runs[0].pip.error)
+
     def test_pip_install_flags_are_skipped(self):
         result = self.scan(
             "FROM python:3.12\n"
@@ -205,13 +231,22 @@ class DockerfileScannerTests(unittest.TestCase):
         packages = result.runs[0].pip.packages
         self.assertEqual([(package.name, package.version) for package in packages], [("requests", "2.32.0")])
 
+    def test_pip_global_flags_before_install(self):
+        result = self.scan(
+            "FROM python:3.12\n"
+            "RUN python -m pip --isolated install --no-cache-dir requests==2.0\n"
+            "RUN pip --unknown install flask==3.0\n"
+        )
+        self.assertEqual(result.runs[0].pip.packages[0].name, "requests")
+        self.assertIn("Unexpected pip option: --unknown", result.runs[1].pip.error.message)
+
     def test_pip_unsupported_options_do_not_create_partial_results(self):
         result = self.scan(
             "FROM python:3.12\n"
             "RUN pip install requests==2.0 -r requirements.txt && apt install curl\n"
         )
         self.assertEqual(result.runs[0].pip.packages, [])
-        self.assertIn("Unsupported pip option: -r", result.runs[0].pip.error.message)
+        self.assertIn("Unexpected pip option: -r", result.runs[0].pip.error.message)
         self.assertEqual(result.runs[0].apt.packages[0].name, "curl")
 
     def test_missing_install_command_has_empty_packages(self):
@@ -224,7 +259,7 @@ class DockerfileScannerTests(unittest.TestCase):
         self.assertEqual(result.runs[0].pip.packages, [])
         self.assertEqual(result.runs[1].apt.packages, [])
         self.assertEqual(result.runs[1].pip.packages, [])
-        self.assertIn("Unsupported pip option: -r", result.runs[1].pip.error.message)
+        self.assertIn("Unexpected pip option: -r", result.runs[1].pip.error.message)
 
     def test_custom_path_pattern_and_file_error(self):
         scanner = get_dockerfile_scanner(

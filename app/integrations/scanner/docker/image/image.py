@@ -5,13 +5,12 @@ from subprocess import SubprocessError
 
 from typing import List, Union
 
-from .models import (
-    DockerImageScan,
-)
-
+from .models import DockerImageScan
 from ..models import DockerImage
-from ...packages.models import PackageScan, PackagesScan
+
 from ...models import ScanError
+from ...packages.models import PackageScan, PackagesScan
+
 
 __all__ = [
     "DockerImageScanner", 

@@ -1,10 +1,11 @@
-from ...files.models import FileScan
-from ...lines.models import LineScan
+from pydantic import Field
 from typing import List, Optional
 
-from pydantic import Field
-
 from ..models import DockerImage
+
+from ...files.models import FileScan
+from ...lines.models import LineScan
+
 from ...packages.declarations.models import PackageDeclarationsScan
 
 __all__ = [

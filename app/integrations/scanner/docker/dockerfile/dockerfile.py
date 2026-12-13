@@ -1,11 +1,12 @@
 import re
-import tree_sitter_bash
 
 from pathlib import Path
 from typing import ClassVar, List, Optional, Pattern, Set, Tuple, Union
 
-from dockerfile import Command, GoIOError, GoParseError, parse_file
 from packaging.requirements import Requirement
+from dockerfile import Command, GoIOError, GoParseError, parse_file
+
+import tree_sitter_bash
 from tree_sitter import Language, Parser, Query, QueryCursor
 
 from .models import (
@@ -18,6 +19,7 @@ from .enums import DockerInstruction
 from .settings import DockerfileSettings, get_dockerfile_settings
 
 from ..models import ScanError
+
 from ...scanner import Scanner
 from ...packages.declarations.models import PackageDeclarationScan, PackageDeclarationsScan
 
@@ -40,6 +42,11 @@ class DockerfileScanner(Scanner):
         ("apt-get",),
     ]
 
+    _apt_install_flags: ClassVar[frozenset[str]] = frozenset({
+        "-y", "-q", "-qq", "--yes", "--assume-yes",
+        "--no-install-recommends", "--no-install-suggests",
+    })
+
     _pip_commands: ClassVar[List[Tuple[str, ...]]] = [
         ("pip",),
         ("pip3",),
@@ -47,12 +54,8 @@ class DockerfileScanner(Scanner):
         ("python3", "-m", "pip"),
     ]
 
-    _apt_install_flags: ClassVar[frozenset[str]] = frozenset({
-        "-y", "-q", "-qq", "--yes", "--assume-yes",
-        "--no-install-recommends", "--no-install-suggests",
-    })
-
     _pip_install_flags: ClassVar[frozenset[str]] = frozenset({
+        "--isolated", "--no-input", "--disable-pip-version-check",
         "--no-cache-dir", "--no-deps",
         "--upgrade", "-U", "--pre",
     })
@@ -87,7 +90,7 @@ class DockerfileScanner(Scanner):
         arguments = instruction.value
 
         if not arguments:
-            raise ValueError("Invalid 'FROM' instruction format")
+            raise ValueError("Unexpected stage format")
 
         value = " ".join(arguments)
 
@@ -97,16 +100,17 @@ class DockerfileScanner(Scanner):
         )
 
         if matches is None:
-            raise ValueError("Invalid 'FROM' instruction format")
+            raise ValueError("Unexpected stage format")
 
         data = matches.groupdict()
 
-        source = data["source"]
-        alias = data["alias"]
+        source = data.get("source", None)
+        alias = data.get("alias", None)
 
         image = (
             source
-            if source not in aliases
+            if source is not None
+            and source not in aliases
             and source != "scratch"
             and "$" not in source
             else None
@@ -161,6 +165,30 @@ class DockerfileScanner(Scanner):
 
         return stages
 
+    def _parse_apt_install(
+        self,
+        value: str,
+    ) -> PackageDeclarationScan:
+        matches = (
+            self._package_pattern
+            .fullmatch(value)
+        )
+
+        if matches is None:
+            raise ValueError("Unexpected apt package declaration")
+
+        package = matches.groupdict()
+        version = package.get("version", None)
+
+        install = PackageDeclarationScan(
+            reference=value,
+            name=package["name"],
+            version=version,
+            pinned=(version is not None),
+        )
+
+        return install
+
     def _parse_apt_installs(
         self,
         command: Tuple[str, ...],
@@ -172,96 +200,27 @@ class DockerfileScanner(Scanner):
                 continue
 
             if argument.startswith("-"):
-                raise ValueError(f"Unsupported apt option: {argument}")
+                raise ValueError(f"Unexpected apt option: {argument}")
 
             arguments.append(argument)
 
-        if not arguments:
-            return []
-
-        if arguments[0] != "install":
-            return []
-
         installs: List[PackageDeclarationScan] = []
 
-        for value in arguments[1:]:
-            matches = (
-                self._package_pattern
-                .fullmatch(value)
-            )
-
-            if matches is None:
-                continue
-
-            package = matches.groupdict()
-            version = package.get("version", None)
-
-            install = PackageDeclarationScan(
-                name=package["name"],
-                version=version,
-                pinned=(version is not None),
-            )
-
-            installs.append(install)
-
-        return installs
-
-    def _parse_pip_installs(
-        self,
-        arguments: Tuple[str, ...],
-    ) -> List[PackageDeclarationScan]:
         if not arguments:
-            return []
+            return installs
 
         action, *values = arguments
-        
-        if action != "install":
-            return []
 
-        installs: List[PackageDeclarationScan] = []
+        if action != "install":
+            return installs
 
         for value in values:
-            if value in self._pip_install_flags:
-                continue
-
-            if value.startswith("-"):
-                raise ValueError(f"Unsupported pip option: {value}")
-
             try:
-                requirement = Requirement(value)
-
-                if requirement.url is not None:
-                    raise ValueError("URL requirements are not supported")
-
-                version = None
-
-                for item in requirement.specifier:
-                    exact_match = (
-                        item.operator == "===" or (
-                            item.operator == "=="
-                            and "*" not in item.version
-                        )
-                    )
-
-                    if not exact_match:
-                        continue
-
-                    if not requirement.specifier.contains(item.version, prereleases=True):
-                        raise ValueError("conflicting version specifier")
-
-                    version = item.version
-                    break
-
-                install = PackageDeclarationScan(
-                    name=requirement.name,
-                    version=version,
-                    specifier=sorted(str(item)
-                                     for item in requirement.specifier),
-                    pinned=(version is not None),
-                )
+                install = self._parse_apt_install(value)
 
             except ValueError as error:
                 install = PackageDeclarationScan(
+                    reference=value,
                     error=ScanError(
                         type=type(error).__name__,
                         message=str(error),
@@ -271,6 +230,182 @@ class DockerfileScanner(Scanner):
             installs.append(install)
 
         return installs
+
+    def _parse_apt_packages(
+        self,
+        commands: List[Tuple[str, ...]],
+    ) -> List[PackageDeclarationScan]:
+        packages: List[PackageDeclarationScan] = []
+
+        for command in commands:
+            if not command:
+                continue
+
+            prefix = next((
+                prefix for prefix in self._apt_commands
+                if command[:len(prefix)] == prefix
+            ), None,)
+
+            if prefix is None:
+                continue
+
+            command = command[len(prefix):]
+
+            installs = self._parse_apt_installs(command)
+            packages.extend(installs)
+
+        return packages
+
+    def _parse_run_apt(
+        self,
+        commands: List[Tuple[str, ...]],
+    ) -> PackageDeclarationsScan:
+        try:
+            packages = self._parse_apt_packages(commands)
+            result = PackageDeclarationsScan(packages=packages,)
+        
+        except ValueError as error:
+            result = PackageDeclarationsScan(
+                error=ScanError(
+                    type=type(error).__name__,
+                    message=str(error),
+                ),
+            )
+
+        return result
+
+    def _parse_pip_version(
+        self,
+        requirement: Requirement,
+    ) -> Optional[str]:
+        for item in requirement.specifier:
+            exact_match = (
+                item.operator == "===" or (
+                    item.operator == "=="
+                    and "*" not in item.version
+                )
+            )
+
+            if not exact_match:
+                continue
+
+            matches = requirement.specifier.contains(
+                item.version,
+                prereleases=True,
+            )
+
+            if not matches:
+                raise ValueError("Invalid package version specifier")
+
+            return item.version
+
+        return None
+
+    def _parse_pip_install(
+        self,
+        value: str,
+    ) -> PackageDeclarationScan:
+        requirement = Requirement(value)
+
+        if requirement.url is not None:
+            raise ValueError("Unexpected package declaration")
+
+        version = self._parse_pip_version(requirement)
+
+        install = PackageDeclarationScan(
+            reference=value,
+            name=requirement.name,
+            version=version,
+            specifier=sorted(str(item) for item in requirement.specifier),
+            pinned=(version is not None),
+        )
+
+        return install
+
+    def _parse_pip_installs(
+        self,
+        command: Tuple[str, ...],
+    ) -> List[PackageDeclarationScan]:
+        arguments: List[str] = []
+
+        for argument in command:
+            if argument in self._pip_install_flags:
+                continue
+
+            if argument.startswith("-"):
+                raise ValueError(f"Unexpected pip option: {argument}")
+
+            arguments.append(argument)
+
+        installs: List[PackageDeclarationScan] = []
+
+        if not arguments:
+            return installs
+
+        action, *values = arguments
+
+        if action != "install":
+            return installs
+
+        for value in values:
+            try:
+                install = self._parse_pip_install(value)
+
+            except ValueError as error:
+                install = PackageDeclarationScan(
+                    reference=value,
+                    error=ScanError(
+                        type=type(error).__name__,
+                        message=str(error),
+                    ),
+                )
+
+            installs.append(install)
+
+        return installs
+
+    def _parse_pip_packages(
+        self,
+        commands: List[Tuple[str, ...]],
+    ) -> List[PackageDeclarationScan]:
+        packages: List[PackageDeclarationScan] = []
+
+        for command in commands:
+            if not command:
+                continue
+
+            prefix = next((
+                prefix for prefix in self._pip_commands
+                if command[:len(prefix)] == prefix
+            ), None,)
+
+            if prefix is None:
+                continue
+
+            command = command[len(prefix):]
+
+            installs = self._parse_pip_installs(command)
+            packages.extend(installs)
+
+        return packages
+
+    def _parse_run_pip(
+        self,
+        commands: List[Tuple[str, ...]],
+    ) -> PackageDeclarationsScan:
+        try:
+            packages = self._parse_pip_packages(commands)
+            result = PackageDeclarationsScan(packages=packages,)
+
+        except ValueError as error:
+            result = PackageDeclarationsScan(
+                error=ScanError(
+                    type=type(error).__name__,
+                    message=str(error),
+                ),
+            )
+
+        return result
 
     def _parse_shell(self, command: Union[str, bytes]) -> List[Tuple[str, ...]]:
         command = (
@@ -327,92 +462,6 @@ class DockerfileScanner(Scanner):
             commands.append(tuple(words))
 
         return commands
-
-    def _parse_apt_packages(
-        self,
-        commands: List[Tuple[str, ...]],
-    ) -> List[PackageDeclarationScan]:
-        packages: List[PackageDeclarationScan] = []
-
-        for command in commands:
-            if not command:
-                continue
-
-            prefix = next((
-                prefix for prefix in self._apt_commands
-                if command[:len(prefix)] == prefix
-            ), None,)
-
-            if prefix is None:
-                continue
-
-            command = command[len(prefix):]
-
-            installs = self._parse_apt_installs(command)
-            packages.extend(installs)
-
-        return packages
-
-    def _parse_pip_packages(
-        self,
-        commands: List[Tuple[str, ...]],
-    ) -> List[PackageDeclarationScan]:
-        packages: List[PackageDeclarationScan] = []
-
-        for command in commands:
-            if not command:
-                continue
-
-            prefix = next((
-                prefix for prefix in self._pip_commands
-                if command[:len(prefix)] == prefix
-            ), None,)
-
-            if prefix is None:
-                continue
-
-            command = command[len(prefix):]
-
-            installs = self._parse_pip_installs(command)
-            packages.extend(installs)
-
-        return packages
-
-    def _parse_run_apt(
-        self,
-        commands: List[Tuple[str, ...]],
-    ) -> PackageDeclarationsScan:
-        try:
-            packages = self._parse_apt_packages(commands)
-            result = PackageDeclarationsScan(packages=packages,)
-        
-        except ValueError as error:
-            result = PackageDeclarationsScan(
-                error=ScanError(
-                    type=type(error).__name__,
-                    message=str(error),
-                ),
-            )
-
-        return result
-
-    def _parse_run_pip(
-        self,
-        commands: List[Tuple[str, ...]],
-    ) -> PackageDeclarationsScan:
-        try:
-            packages = self._parse_pip_packages(commands)
-            result = PackageDeclarationsScan(packages=packages,)
-
-        except ValueError as error:
-            result = PackageDeclarationsScan(
-                error=ScanError(
-                    type=type(error).__name__,
-                    message=str(error),
-                ),
-            )
-
-        return result
 
     def _parse_docker_run(self, instruction: Command) -> DockerfileRun:
         run = DockerfileRun(

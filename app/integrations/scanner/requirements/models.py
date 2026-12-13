@@ -1,5 +1,4 @@
 from typing import List
-
 from pydantic import Field
 
 from ..files.models import FileScan
