@@ -1,18 +1,15 @@
-from typing import List
-
+from typing import List, Optional
 from pydantic import BaseModel, Field
-
-from integrations.osv.query.models import OsvQueryResponse
 
 from .sources.types import VulnSource
 
 __all__ = [
-    "VulnPackageResult",
+    "VulnPackage",
     "VulnResult",
 ]
 
 
-class VulnPackageResult(BaseModel):
+class VulnPackage(BaseModel):
     name: str = Field(
         ...,
         description="Package name",
@@ -28,14 +25,25 @@ class VulnPackageResult(BaseModel):
         description="Locations where the package was discovered",
     )
 
-    result: OsvQueryResponse = Field(
-        ...,
-        description="Vulnerabilities returned for the package",
-    )
 
 
 class VulnResult(BaseModel):
-    packages: List[VulnPackageResult] = Field(
+    id: str = Field(
+        ...,
+        description="Vulnerability identifier",
+    )
+
+    summary: Optional[str] = Field(
+        default=None,
+        description="Short vulnerability description",
+    )
+
+    details: Optional[str] = Field(
+        default=None,
+        description="Detailed vulnerability description",
+    )
+
+    packages: List[VulnPackage] = Field(
         default_factory=list,
-        description="Package vulnerability results",
+        description="Packages affected by the vulnerability",
     )

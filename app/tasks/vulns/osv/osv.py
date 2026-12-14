@@ -161,7 +161,7 @@ async def osv_vuln_task(
 
     response = await client.post(
         "/querybatch",
-        json=batch.model_dump(exclude_none=True),
+        json=batch.model_dump(exclude_none=True, by_alias=True),
     )
 
     response.raise_for_status()

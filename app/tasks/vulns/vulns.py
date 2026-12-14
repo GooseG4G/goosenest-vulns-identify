@@ -1,9 +1,11 @@
-from typing import List
+from collections import defaultdict
+from typing import DefaultDict, Dict, List, Set, Tuple
+from urllib.parse import quote
 
 from httpx import AsyncClient
 
 from integrations.osv import get_osv_client
-from integrations.osv.enums import OsvPackageEcosystem
+from integrations.osv.mappings import OSV_PACKAGE_ECOSYSTEM_BY_MANAGER
 from integrations.osv.query.models import OsvQueryPackage, OsvQueryRequest
 from integrations.osv.query.batch.models import OsvBatchQueryRequest, OsvBatchQueryResponse
 from integrations.osv.query.models import OsvQueryResponse
@@ -11,15 +13,18 @@ from integrations.osv.vulns.models import OsvVulnEntity
 from integrations.scanner.docker.dockerfile.models import DockerfileScan
 from integrations.scanner.docker.image.models import DockerImageScan
 from integrations.scanner.requirements.models import RequirementsScan
+from integrations.scanner.packages.enums import PackageManager
 from tasks.collect.models import CollectResult, DockerCollect
 
 __all__ = ["vulns_task"]
 
-from .types import PackageKeys
+from .models import VulnPackage, VulnResult
+from .sources.models import DockerfileSource, DockerImageSource, RequirementsSource
+from .types import VulnPackageByKey, VulnSourcesByPackage
 
 
-def _collect_requirement_packages(requirements: List[RequirementsScan],) -> PackageKeys:
-    package_keys: PackageKeys = set()
+def _collect_requirement_packages(requirements: List[RequirementsScan],) -> VulnPackageByKey:
+    sources: VulnSourcesByPackage = defaultdict(list)
 
     for requirement in requirements:
         for package in requirement.packages:
@@ -29,176 +34,352 @@ def _collect_requirement_packages(requirements: List[RequirementsScan],) -> Pack
             if package.version is None:
                 continue
 
-            key = (package.name, package.version, OsvPackageEcosystem.PYPI)
-            package_keys.add(key)
+            key = (
+                package.name,
+                package.version,
+                PackageManager.PIP,
+            )
 
-    return package_keys
+            source = RequirementsSource(
+                reference=package.reference,
+                path=requirement.path,
+                line=package.line,
+            )
+
+            sources[key].append(source)
+
+    packages: VulnPackageByKey = {}
+
+    for key, values in sources.items():
+        name, version, _ = key
+
+        package = VulnPackage(
+            name=name,
+            version=version,
+            sources=values,
+        )
+
+        packages[key] = package
+
+    return packages
 
 
-def _collect_dockerfile_packages(dockerfiles: List[DockerfileScan],) -> PackageKeys:
-    package_keys: PackageKeys = set()
+def _collect_dockerfile_packages(dockerfiles: List[DockerfileScan],) -> VulnPackageByKey:
+    sources: VulnSourcesByPackage = defaultdict(list)
 
     for dockerfile in dockerfiles:
         for run in dockerfile.runs:
-            package_items = (
-                (run.apt.packages, OsvPackageEcosystem.DEBIAN),
-                (run.pip.packages, OsvPackageEcosystem.PYPI),
-            )
+            metadata = [
+                (run.apt.packages, PackageManager.APT),
+                (run.pip.packages, PackageManager.PIP),
+            ]
 
-            for items, ecosystem in package_items:
-                for package in items:
+            for packages, manager in metadata:
+                for package in packages:
                     if package.name is None:
                         continue
 
                     if package.version is None:
                         continue
 
-                    key = (package.name, package.version, ecosystem)
-                    package_keys.add(key)
+                    key = (
+                        package.name,
+                        package.version,
+                        manager,
+                    )
 
-    return package_keys
+                    source = DockerfileSource(
+                        reference=package.reference,
+                        path=dockerfile.path,
+                        line=run.line,
+                        manager=manager,
+                    )
 
+                    sources[key].append(source)
 
-def _collect_docker_image_packages(images: List[DockerImageScan]) -> PackageKeys:
-    package_keys: PackageKeys = set()
+    packages: VulnPackageByKey = {}
 
-    for image in images:
-        package_items = (
-            (image.apt.packages, OsvPackageEcosystem.DEBIAN),
-            (image.pip.packages, OsvPackageEcosystem.PYPI),
+    for key, values in sources.items():
+        name, version, _ = key
+
+        package = VulnPackage(
+            name=name,
+            version=version,
+            sources=values,
         )
 
-        for items, ecosystem in package_items:
-            for package in items:
+        packages[key] = package
+
+    return packages
+
+
+def _collect_docker_image_packages(images: List[DockerImageScan]) -> VulnPackageByKey:
+    sources: VulnSourcesByPackage = defaultdict(list)
+
+    for image in images:
+        metadata = [
+            (image.apt.packages, PackageManager.APT),
+            (image.pip.packages, PackageManager.PIP),
+        ]
+
+        for packages, manager in metadata:
+            for package in packages:
                 if package.name is None:
                     continue
 
                 if package.version is None:
                     continue
 
-                key = (package.name, package.version, ecosystem)
-                package_keys.add(key)
+                key = (
+                    package.name,
+                    package.version,
+                    manager,
+                )
 
-    return package_keys
+                source = DockerImageSource(
+                    reference=image.image.reference,
+                    manager=manager,
+                )
+
+                sources[key].append(source)
+
+    packages: VulnPackageByKey = {}
+
+    for key, values in sources.items():
+        name, version, _ = key
+
+        package = VulnPackage(
+            name=name,
+            version=version,
+            sources=values,
+        )
+
+        packages[key] = package
+
+    return packages
 
 
-def _collect_docker_packages(docker_collect: DockerCollect) -> PackageKeys:
-    package_keys: PackageKeys = set()
-
-    dockerfile_packages = (
-        _collect_dockerfile_packages
-        (docker_collect.dockerfiles)
-    )
+def _collect_docker_packages(docker_collect: DockerCollect) -> VulnPackageByKey:
+    sources: VulnSourcesByPackage = defaultdict(list)
 
     image_packages = (
         _collect_docker_image_packages
         (docker_collect.images)
     )
 
-    package_keys.update(dockerfile_packages)
-    package_keys.update(image_packages)
+    for key, package in image_packages.items():
+        sources[key].extend(package.sources)
 
-    return package_keys
+    dockerfile_packages = (
+        _collect_dockerfile_packages
+        (docker_collect.dockerfiles)
+    )
+
+    for key, package in dockerfile_packages.items():
+        sources[key].extend(package.sources)
+
+    packages: VulnPackageByKey = {}
+
+    for key, values in sources.items():
+        name, version, _ = key
+
+        package = VulnPackage(
+            name=name,
+            version=version,
+            sources=values,
+        )
+
+        packages[key] = package
+
+    return packages
 
 
-async def _query_osv_batch(
+async def _fetch_osv_batch(
     client: AsyncClient,
     *,
     queries: List[OsvQueryRequest],
 ) -> OsvBatchQueryResponse:
-    batch = OsvBatchQueryRequest(queries=queries)
+    batch_request = (
+        OsvBatchQueryRequest
+        (queries=queries)
+    )
 
     response = await client.post(
         "/querybatch",
-        json=batch.model_dump(mode="json", exclude_none=True),
+        json=batch_request.model_dump(
+            mode="json",
+            exclude_none=True,
+            by_alias=True,
+        ),
     )
 
     response.raise_for_status()
+    data = response.json()
 
-    result = (
+    batch_response = (
         OsvBatchQueryResponse
-        .model_validate(response.json())
+        .model_validate(data)
     )
 
-    if len(result.results) != len(queries):
+    if len(batch_response.results) != len(queries):
         raise ValueError("OSV result count does not match query count")
 
-    return result
+    return batch_response
 
 
-async def _get_osv_vulns(queries: List[OsvQueryRequest]) -> List[OsvQueryResponse]:
-    if not queries:
-        return []
+async def _fetch_osv_queries(
+    client: AsyncClient,
+    *,
+    queries: List[OsvQueryRequest]
+) -> List[OsvQueryResponse]:
+    pages: DefaultDict[int, Set[str]] = defaultdict(set)
+    vulns: DefaultDict[int, List[OsvVulnEntity]] = defaultdict(list)
 
-    vulns = [[] for _ in queries]
-    tokens = [set() for _ in queries]
-    pending = [*enumerate(queries)]
+    queue: List[Tuple[int, OsvQueryRequest]] = [*enumerate(queries)]
+
+    while queue:
+        next: List[Tuple[int, OsvQueryRequest]] = []
+
+        for queue_offset in range(0, len(queue), 1000):
+            queue_items = queue[queue_offset:queue_offset + 1000]
+            query_requests = [query for *_, query in queue_items]
+
+            batch_response = await _fetch_osv_batch(
+                client,
+                queries=query_requests,
+            )
+
+            query_items = zip(queue_items, batch_response.results)
+
+            for (index, query_request), query_response in query_items:
+                vulns[index].extend(query_response.vulns)
+
+                if query_response.next is None:
+                    continue
+
+                if query_response.next in pages[index]:
+                    raise ValueError("OSV returned a repeated page")
+
+                pages[index].add(query_response.next)
+
+                query_request = (
+                    query_request.model_copy
+                    (update={"page": query_response.next})
+                )
+
+                next.append((index, query_request))
+
+        queue = next
+
+    query_responses = [
+        OsvQueryResponse(vulns=vulns[index])
+        for index in range(len(queries))
+    ]
+
+    return query_responses
+
+
+async def _fetch_osv_vulns(packages: VulnPackageByKey) -> List[VulnResult]:
+    keys = sorted(packages)
+    indexes: List[int] = []
+
+    query_requests: List[OsvQueryRequest] = []
+
+    for index, (name, version, manager) in enumerate(keys):
+        ecosystem = (
+            OSV_PACKAGE_ECOSYSTEM_BY_MANAGER
+            .get(manager, None)
+        )
+
+        if ecosystem is None:
+            continue
+
+        package = OsvQueryPackage(
+            name=name,
+            ecosystem=ecosystem,
+        )
+
+        query_request = OsvQueryRequest(
+            package=package,
+            version=version,
+        )
+
+        query_requests.append(query_request)
+        indexes.append(index)
 
     client = get_osv_client()
 
-    while pending:
-        next_pending = []
+    query_responses = await _fetch_osv_queries(
+        client, 
+        queries=query_requests
+    )
 
-        for offset in range(0, len(pending), 1000):
-            batch_items = pending[offset:offset + 1000]
-            batch_queries = [query for _, query in batch_items]
+    results: Dict[str, VulnResult] = {}
+    query_items = zip(indexes, query_responses, strict=True)
+
+    for index, query_response in query_items:
+        package = packages[keys[index]]
+
+        for vuln in query_response.vulns:
+            if vuln.id in results:
+                result = results[vuln.id]
+                result.packages.append(package)
+                
+                continue
             
-            batch_result = await _query_osv_batch(
-                client,
-                queries=batch_queries,
+            response = await client.get(f"/vulns/{vuln.id}")
+            response.raise_for_status()
+
+            data = response.json()
+
+            vuln = (
+                OsvVulnEntity
+                .model_validate(data)
             )
 
-            for (index, query), page in zip(batch_items, batch_result.results):
-                vulns[index].extend(page.vulns)
+            result = VulnResult(
+                id=vuln.id,
+                summary=vuln.summary,
+                details=vuln.details,
+                packages=[package],
+            )
 
-                if page.next_page_token is None:
-                    continue
+            results[vuln.id] = result
 
-                token = page.next_page_token
-
-                if token in tokens[index]:
-                    raise ValueError("OSV returned a repeated page token")
-
-                tokens[index].add(token)
-                next_query = query.model_copy(update={"page_token": token})
-                next_pending.append((index, next_query))
-
-        pending = next_pending
-
-    results = [OsvQueryResponse(vulns=items) for items in vulns]
-
-    return results
+    return [*results.values]
 
 
-async def vulns_task(collect_result: CollectResult) -> List[OsvQueryResponse]:
-    package_keys: PackageKeys = set()
-
-    requirement_packages = (
-        _collect_requirement_packages
-        (collect_result.requirements)
-    )
+async def vulns_task(collect_result: CollectResult) -> List[VulnResult]:
+    sources: VulnSourcesByPackage = defaultdict(list)
 
     docker_packages = (
         _collect_docker_packages
         (collect_result.docker)
     )
 
-    package_keys.update(requirement_packages)
-    package_keys.update(docker_packages)
+    for key, package in docker_packages.items():
+        sources[key].extend(package.sources)
 
-    queries: List[OsvQueryRequest] = []
+    requirement_packages = (
+        _collect_requirement_packages
+        (collect_result.requirements)
+    )
 
-    for name, version, ecosystem in sorted(package_keys):
-        query = OsvQueryRequest(
-            package=OsvQueryPackage(
-                name=name,
-                ecosystem=ecosystem,
-            ),
+    for key, package in requirement_packages.items():
+        sources[key].extend(package.sources)
+
+    packages: VulnPackageByKey = {}
+
+    for key, values in sources.items():
+        name, version, _ = key
+
+        package = VulnPackage(
+            name=name,
             version=version,
+            sources=values,
         )
 
-        queries.append(query)
+        packages[key] = package
 
-    result = await _get_osv_vulns(queries)
-
-    return result
+    vulns = await _fetch_osv_vulns(packages)
+    return vulns

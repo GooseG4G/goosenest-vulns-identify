@@ -1,15 +1,29 @@
-from typing import Set, Tuple, TypeAlias, Union
+from typing import DefaultDict, Dict, List, Tuple, TypeAlias
 
-from integrations.osv.enums import OsvPackageEcosystem
-from integrations.osv.query.models import OsvQueryResponse
+from integrations.scanner.packages.enums import PackageManager
+
+from .models import VulnPackage
+from .sources.types import VulnSource
 
 __all__ = [
-    "PackageKey", 
-    "PackageKeys", 
-    "PackageVuln"
+    "VulnPackageKey",
+    "VulnSourcesByPackage",
+    "VulnPackageByKey",
 ]
 
-PackageKey: TypeAlias = Tuple[str, str, OsvPackageEcosystem]
-PackageKeys: TypeAlias = Set[PackageKey]
 
-PackageVuln: TypeAlias = Union[OsvQueryResponse,]
+VulnPackageKey: TypeAlias = Tuple[
+    str, str, 
+    PackageManager
+]
+
+VulnPackageByKey: TypeAlias = Dict[
+    VulnPackageKey,
+    VulnPackage
+]
+
+VulnSourcesByPackage: TypeAlias = DefaultDict[
+    VulnPackageKey,
+    List[VulnSource]
+]
+

@@ -39,8 +39,9 @@ class OsvQueryRequest(OsvEntity):
         description="Installed package version",
     )
 
-    page_token: Optional[str] = Field(
+    page: Optional[str] = Field(
         default=None,
+        alias="page_token",
         description="Token for the next page of query results",
     )
 
@@ -51,7 +52,8 @@ class OsvQueryResponse(OsvEntity):
         description="Vulnerabilities matching one query",
     )
 
-    next_page_token: Optional[str] = Field(
+    next: Optional[str] = Field(
         default=None,
+        alias="next_page_token",
         description="Token for the next page of vulnerability results",
     )
