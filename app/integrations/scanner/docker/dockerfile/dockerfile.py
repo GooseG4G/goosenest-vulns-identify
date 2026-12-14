@@ -566,7 +566,7 @@ def get_dockerfile_scanner(
     )
 
     overrides = {
-        "DOCKERFILE_INCLUDE": include,
+        "include": include,
     }
 
     overrides = {
@@ -576,8 +576,9 @@ def get_dockerfile_scanner(
 
     if overrides:
         settings = DockerfileSettings.model_validate({
-            **settings.model_dump(by_alias=True),
+            **settings.model_dump(),
             **overrides,
         })
 
-    return DockerfileScanner(settings=settings)
+    scanner = DockerfileScanner(settings=settings)
+    return scanner

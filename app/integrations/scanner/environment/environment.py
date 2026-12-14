@@ -103,7 +103,7 @@ def get_environment_scanner(
     )
 
     overrides = {
-        "ENVIRONMENT_INCLUDE": include,
+        "include": include,
     }
     
     overrides = {
@@ -113,7 +113,7 @@ def get_environment_scanner(
 
     if overrides:
         settings = EnvironmentSettings.model_validate({
-            **settings.model_dump(by_alias=True),
+            **settings.model_dump(),
             **overrides,
         })
 

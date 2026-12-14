@@ -127,7 +127,7 @@ def get_docker_compose_scanner(
     )
 
     overrides = {
-        "DOCKER_COMPOSE_INCLUDE": include,
+        "include": include,
     }
 
     overrides = {
@@ -137,11 +137,13 @@ def get_docker_compose_scanner(
 
     if overrides:
         settings = DockerComposeSettings.model_validate({
-            **settings.model_dump(by_alias=True),
+            **settings.model_dump(),
             **overrides,
         })
 
-    return DockerComposeScanner(
+    compose = DockerComposeScanner(
         docker_binary=docker_binary,
         settings=settings,
     )
+
+    return compose

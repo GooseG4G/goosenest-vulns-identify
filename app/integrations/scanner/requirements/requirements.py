@@ -168,7 +168,7 @@ def get_requirements_scanner(
     )
 
     overrides = {
-        "REQUIREMENT_INCLUDE": include,
+        "include": include,
     }
 
     overrides = {
@@ -178,7 +178,7 @@ def get_requirements_scanner(
 
     if overrides:
         settings = RequirementsSettings.model_validate({
-            **settings.model_dump(by_alias=True),
+            **settings.model_dump(),
             **overrides,
         })
 
