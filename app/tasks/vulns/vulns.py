@@ -361,7 +361,7 @@ async def _fetch_osv_vulns(packages: VulnPackageByKey) -> List[VulnResult]:
 
             results[vuln.id] = result
 
-    return [*results.values]
+    return [*results.values()]
 
 
 async def vulns_task(collect_result: CollectResult) -> List[VulnResult]:

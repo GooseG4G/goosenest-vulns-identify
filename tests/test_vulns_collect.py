@@ -36,8 +36,8 @@ class VulnsCollectTests(unittest.TestCase):
                 results = asyncio.run(_fetch_osv_vulns(packages))
 
         self.assertEqual(len(results), 1)
-        self.assertEqual(results["OSV-1"].summary, "Summary")
-        self.assertEqual([package.name for package in results["OSV-1"].packages], ["first", "second"])
+        self.assertEqual(results[0].summary, "Summary")
+        self.assertEqual([package.name for package in results[0].packages], ["first", "second"])
         client.get.assert_awaited_once_with('/vulns/OSV-1')
 
     def test_same_package_preserves_sources_and_distinguishes_ecosystem(self):
