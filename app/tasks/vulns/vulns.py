@@ -1,26 +1,41 @@
-from collections import defaultdict
-from typing import DefaultDict, Dict, List, Set, Tuple
-from urllib.parse import quote
-
 from httpx import AsyncClient
 
-from integrations.osv import get_osv_client
-from integrations.osv.mappings import OSV_PACKAGE_ECOSYSTEM_BY_MANAGER
-from integrations.osv.query.models import OsvQueryPackage, OsvQueryRequest
-from integrations.osv.query.batch.models import OsvBatchQueryRequest, OsvBatchQueryResponse
-from integrations.osv.query.models import OsvQueryResponse
-from integrations.osv.vulns.models import OsvVulnEntity
-from integrations.scanner.docker.dockerfile.models import DockerfileScan
-from integrations.scanner.docker.image.models import DockerImageScan
-from integrations.scanner.requirements.models import RequirementsScan
-from integrations.scanner.packages.enums import PackageManager
-from tasks.collect.models import CollectResult, DockerCollect
+from collections import defaultdict
+from typing import DefaultDict, Dict, List, Set, Tuple
 
-__all__ = ["vulns_task"]
+from .sources.models import (
+    DockerfileSource,
+    DockerImageSource,
+    RequirementsSource,
+)
 
 from .models import VulnPackage, VulnResult
-from .sources.models import DockerfileSource, DockerImageSource, RequirementsSource
 from .types import VulnPackageByKey, VulnSourcesByPackage
+
+from ..collect.models import CollectResult, DockerCollect
+
+
+from integrations.osv.query.models import (
+    OsvQueryPackage,
+    OsvQueryRequest,
+    OsvQueryResponse,
+)
+
+from integrations.osv.query.batch.models import (
+    OsvBatchQueryRequest,
+    OsvBatchQueryResponse,
+)
+
+from integrations.osv import get_osv_client
+from integrations.osv.vulns.models import OsvVulnEntity
+from integrations.osv.mappings import OSV_PACKAGE_ECOSYSTEM_BY_MANAGER
+
+from integrations.scanner.packages.enums import PackageManager
+from integrations.scanner.requirements.models import RequirementsScan
+from integrations.scanner.docker.image.models import DockerImageScan
+from integrations.scanner.docker.dockerfile.models import DockerfileScan
+
+__all__ = ["vulns_task"]
 
 
 def _collect_requirement_packages(requirements: List[RequirementsScan],) -> VulnPackageByKey:
