@@ -1,305 +1,125 @@
-from pathlib import Path
-from typing import Dict, List, Set, Tuple
+from html import escape
+from typing import List
 
-from integrations.osv.vulns.models import OsvVulnEntity
-from tasks.collect import CollectResult
-from tasks.vulns.osv import (
-    DockerfilePackageSource,
-    DockerImagePackageSource,
-    OsvPackageSource,
-    OsvVulnerabilityResult,
-    RequirementPackageSource,
+from ..vulns.sources.models import (
+    DockerfileSource,
+    DockerImageSource,
+    RequirementsSource,
 )
+
+from ..vulns.sources.types import VulnSource
+from ..vulns.models import VulnPackage, VulnResult
 
 __all__ = ["report_task"]
 
 
-def _truncate(value: str, limit: int = 1000) -> str:
-    if len(value) <= limit:
-        return value
+def _format_source(source: VulnSource) -> str:
+    if isinstance(source, DockerImageSource):
+        reference = escape(source.reference)
+        manager = escape(source.manager)
 
-    return f"{value[:limit].rstrip()}…"
+        return f"- Docker image: {reference} ({manager})"
 
+    if isinstance(source, DockerfileSource):
+        location = "Unknown"
 
-def _get_vulnerability_id(vulnerability: OsvVulnEntity) -> str:
-    identifiers = {
-        vulnerability.id,
-        *vulnerability.aliases,
-    }
+        if source.path is not None:
+            location = escape(source.path.as_posix())
 
-    for prefix in ("CVE-", "GHSA-"):
-        matches = sorted(
-            identifier
-            for identifier in identifiers
-            if identifier.startswith(prefix)
-        )
+        if source.line is not None:
+            location = f"{location}:{source.line}"
 
-        if matches:
-            return matches[0]
+        manager = escape(source.manager.value)
+        location = f"{location} ({manager})"
 
-    return sorted(identifiers)[0]
+        if source.reference is not None:
+            reference = escape(source.reference)
+            location = f"{location} — {reference}"
 
+        return f"- {location}"
 
-def _get_severity(vulnerabilities: List[OsvVulnEntity]) -> str:
-    levels = {
-        "UNKNOWN": 0,
-        "LOW": 1,
-        "MODERATE": 2,
-        "MEDIUM": 2,
-        "HIGH": 3,
-        "CRITICAL": 4,
-    }
+    if isinstance(source, RequirementsSource):
+        location = "Unknown"
 
-    severity = "UNKNOWN"
+        if source.path is not None:
+            location = escape(source.path.as_posix())
 
-    for vulnerability in vulnerabilities:
-        database_specific = (
-            vulnerability.model_extra
-            .get("database_specific", {})
-        )
+        if source.line is not None:
+            location = f"{location}:{source.line}"
 
-        if not isinstance(database_specific, dict):
-            continue
+        if source.reference is not None:
+            reference = escape(source.reference)
+            location = f"{location} — {reference}"
 
-        value = str(
-            database_specific.get("severity", "UNKNOWN")
-        ).upper()
+        return f"- {location}"
 
-        if levels.get(value, 0) > levels.get(severity, 0):
-            severity = value
+    error_message = (
+        f"Unexpected source type: "
+        f"{type(source).__name__}"
+    )
 
-    return severity
+    raise TypeError(error_message)
 
 
-def _get_relative_path(path: Path, project_root: Path) -> str:
-    try:
-        relative_path = (
-            path.resolve()
-            .relative_to(project_root.resolve())
-        )
+def _format_package(package: VulnPackage) -> str:
+    name = escape(package.name)
+    version = escape(package.version)
 
-        return relative_path.as_posix()
-
-    except ValueError:
-        return path.as_posix()
-
-
-def _format_source(
-    source: OsvPackageSource,
-    project_root: Path,
-) -> str:
-    if isinstance(source, RequirementPackageSource):
-        path = _get_relative_path(source.file, project_root)
-
-        return f"`{path}:{source.line}`"
-
-    if isinstance(source, DockerfilePackageSource):
-        path = _get_relative_path(source.file, project_root)
-        if source.reference is None:
-            return f"`{path}:{source.line}`"
-
-        reference = source.reference.replace("`", "'")
-
-        return (
-            f"`{path}:{source.line}` — "
-            f"`{reference}`"
-        )
-
-    if isinstance(source, DockerImagePackageSource):
-        return (
-            f"Docker image `{source.image}` "
-            f"(`{source.manager}`)"
-        )
-
-    raise TypeError(type(source).__name__)
-
-
-def report_task(
-    collect_result: CollectResult,
-    vulnerability_result: OsvVulnerabilityResult,
-) -> str:
-    findings: Dict[
-        Tuple[str, str, str, str],
-        Dict[str, object],
-    ] = {}
-
-    for match in vulnerability_result.matches:
-        query = match.query
-
-        for vulnerability in match.result.vulns:
-            vulnerability_id = _get_vulnerability_id(vulnerability)
-            key = (
-                vulnerability_id,
-                query.package.ecosystem,
-                query.package.name,
-                query.version,
-            )
-
-            finding = findings.setdefault(key, {
-                "vulnerabilities": [],
-                "sources": match.sources,
-            })
-
-            vulnerabilities = finding["vulnerabilities"]
-
-            if isinstance(vulnerabilities, list):
-                vulnerabilities.append(vulnerability)
-
-    lines = [
-        f"# Уязвимости проекта {collect_result.project.name}",
+    lines: List[str] = [
+        f"### {name} {version}",
         "",
-        f"Корень проекта: `{collect_result.project}`",
-        "",
-        "## Сводка",
-        "",
-        f"- Requirements-файлы: {len(collect_result.requirements)}",
-        f"- Dockerfile: {len(collect_result.docker.dockerfiles)}",
-        f"- Docker Compose-файлы: {len(collect_result.docker.compose)}",
-        f"- Docker-образы: {len(collect_result.docker.images)}",
-        f"- Найденные уязвимости: {len(findings)}",
-        "",
-        "## Уязвимости",
+        "<details>",
+        "<summary>Источники пакета</summary>",
         "",
     ]
 
-    if not findings:
-        lines.extend([
-            "Уязвимости в пакетах с известными версиями не найдены.",
-            "",
-        ])
+    for source in package.sources:
+        formatted = _format_source(source)
+        lines.append(formatted)
 
-        return "\n".join(lines)
+    lines.extend([
+        "",
+        "</details>",
+    ])
 
-    severity_order = {
-        "CRITICAL": 0,
-        "HIGH": 1,
-        "MODERATE": 2,
-        "MEDIUM": 2,
-        "LOW": 3,
-        "UNKNOWN": 4,
-    }
+    return "\n".join(lines)
 
-    sorted_findings = []
 
-    for key, finding in findings.items():
-        vulnerabilities = finding["vulnerabilities"]
+def _format_vuln(vuln: VulnResult) -> str:
+    identifier = escape(vuln.id)
+    summary = escape(vuln.summary or "Без краткого описания")
+    details = escape(vuln.details or "Описание отсутствует.")
 
-        if not isinstance(vulnerabilities, list):
-            continue
+    lines: List[str] = [
+        f"## {identifier} — {summary}",
+        "",
+        "<details>",
+        "<summary>Описание уязвимости</summary>",
+        "",
+        details,
+    ]
 
-        severity = _get_severity(vulnerabilities)
-        sorted_findings.append((severity, key, finding))
+    for package in vuln.packages:
+        formatted = _format_package(package)
 
-    sorted_findings.sort(
-        key=lambda item: (
-            severity_order.get(item[0], 4),
-            item[1],
-        )
-    )
+        lines.append("")
+        lines.append(formatted)
 
-    for severity, key, finding in sorted_findings:
-        vulnerability_id, ecosystem, package_name, version = key
-        vulnerabilities = finding["vulnerabilities"]
-        sources = finding["sources"]
+    lines.extend([
+        "",
+        "</details>",
+    ])
 
-        if not isinstance(vulnerabilities, list):
-            continue
+    return "\n".join(lines)
 
-        if not isinstance(sources, list):
-            continue
 
-        identifiers: Set[str] = set()
-        references: Dict[str, str] = {}
-        cvss_scores: Set[str] = set()
+def report_task(vulns: List[VulnResult]) -> str:
+    lines: List[str] = ["# Уязвимости"]
 
-        for vulnerability in vulnerabilities:
-            identifiers.add(vulnerability.id)
-            identifiers.update(vulnerability.aliases)
+    for vuln in vulns:
+        formatted = _format_vuln(vuln)
 
-            for reference in vulnerability.references:
-                references[reference.url] = reference.type
-
-            for score in vulnerability.severity:
-                cvss_scores.add(score.score)
-
-        summary = next((
-            vulnerability.summary
-            for vulnerability in vulnerabilities
-            if vulnerability.summary
-        ), None)
-
-        details = next((
-            vulnerability.details
-            for vulnerability in vulnerabilities
-            if vulnerability.details
-        ), None)
-
-        lines.extend([
-            f"### {vulnerability_id} — {severity}",
-            "",
-            f"- Пакет: `{package_name}`",
-            f"- Версия: `{version}`",
-            f"- Экосистема: `{ecosystem}`",
-        ])
-
-        if cvss_scores:
-            lines.append(
-                f"- CVSS: `{sorted(cvss_scores)[0]}`"
-            )
-
-        lines.extend([
-            "",
-            "Где найдено относительно проекта:",
-            "",
-        ])
-
-        formatted_sources = sorted({
-            _format_source(source, collect_result.project)
-            for source in sources
-        })
-
-        lines.extend(
-            f"- {source}"
-            for source in formatted_sources
-        )
-
-        if summary:
-            lines.extend([
-                "",
-                "Описание:",
-                "",
-                summary,
-            ])
-
-        if details and details != summary:
-            lines.extend([
-                "",
-                _truncate(details),
-            ])
-
-        lines.extend([
-            "",
-            "Идентификаторы:",
-            "",
-        ])
-
-        lines.extend(
-            f"- `{identifier}`"
-            for identifier in sorted(identifiers)
-        )
-
-        if references:
-            lines.extend([
-                "",
-                "Ссылки:",
-                "",
-            ])
-
-            lines.extend(
-                f"- [{reference_type}]({url})"
-                for url, reference_type in sorted(references.items())
-            )
-
-        lines.extend(["", "---", ""])
+        lines.append("")
+        lines.append(formatted)
 
     return "\n".join(lines)
