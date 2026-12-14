@@ -1,9 +1,9 @@
 from typing import DefaultDict, Dict, List, Tuple, TypeAlias
 
-from integrations.scanner.packages.enums import PackageManager
-
 from .models import VulnPackage
 from .sources.types import VulnSource
+
+from integrations.scanner.packages.enums import PackageManager
 
 __all__ = [
     "VulnPackageKey",

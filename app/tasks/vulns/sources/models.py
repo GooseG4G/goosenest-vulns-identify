@@ -1,7 +1,7 @@
 from pathlib import Path
 
-from pydantic import BaseModel, Field
 from typing import Literal, Optional
+from pydantic import BaseModel, Field
 
 from .enums import VulnSourceType
 from integrations.scanner.packages.enums import PackageManager
