@@ -2,7 +2,7 @@ from typing import Dict
 
 from matchers.packages.enums import PackageManager
 
-from .enums import OsvPackageEcosystem
+from integrations.osv.enums import OsvPackageEcosystem
 
 __all__ = ["OSV_PACKAGE_ECOSYSTEM_BY_MANAGER"]
 

@@ -10,6 +10,7 @@ from .sources.models import (
 )
 
 from .models import VulnPackage, VulnResult
+from .mappings import OSV_PACKAGE_ECOSYSTEM_BY_MANAGER
 from .types import VulnPackageByKey, VulnSourcesByPackage
 
 from ..collect.models import CollectResult, DockerCollect
@@ -28,7 +29,6 @@ from integrations.osv.query.batch.models import (
 
 from integrations.osv import get_osv_client
 from integrations.osv.vulns.models import OsvVulnEntity
-from integrations.osv.mappings import OSV_PACKAGE_ECOSYSTEM_BY_MANAGER
 
 from matchers.packages.enums import PackageManager
 from matchers.requirements.models import RequirementsMatch
