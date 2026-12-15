@@ -20,7 +20,7 @@ class RequirementsScannerTests(unittest.TestCase):
         self.addCleanup(self.temp.cleanup)
         self.root = Path(self.temp.name)
         self.scanner = RequirementsScanner(RequirementsSettings(
-            _env_file=None, REQUIREMENT_INCLUDE=[r"(^|[\\/])requirements\.txt$"],
+            _env_file=None, REQUIREMENTS_MATCH=["requirements.txt"],
         ))
 
     def write(self, text, name="requirements.txt", encoding="utf-8"):
@@ -119,11 +119,11 @@ class RequirementsScannerTests(unittest.TestCase):
     def test_overrides_and_environment(self):
         self.write("a", "dependencies.txt")
         original = self.scanner.settings
-        with patch.dict(os.environ, {"REQUIREMENT_INCLUDE": json.dumps(["wrong"])}):
-            scanner = get_requirements_scanner(original, include=[re.compile(r"dependencies\.txt$")])
+        with patch.dict(os.environ, {"REQUIREMENTS_MATCH": json.dumps(["wrong"])}):
+            scanner = get_requirements_scanner(original, match=["dependencies.txt"])
             self.assertEqual(len(scanner.exec(self.root)), 1)
-            self.assertEqual(get_requirements_scanner(original, include=[]).exec(self.root), [])
-        self.assertEqual(original.include[0].pattern, r"(^|[\\/])requirements\.txt$")
+            self.assertEqual(get_requirements_scanner(original, match=[]).exec(self.root), [])
+        self.assertEqual(original.match[0], "requirements.txt")
 
     def test_settings_cache(self):
         get_requirements_settings.cache_clear()

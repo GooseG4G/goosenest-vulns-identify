@@ -2,7 +2,7 @@ import subprocess
 from subprocess import SubprocessError
 
 from pathlib import Path
-from typing import List, Optional, Pattern
+from typing import List, Optional
 from pydantic import ValidationError
 
 from ...scanner import Scanner
@@ -76,7 +76,7 @@ class DockerComposeScanner(Scanner):
         self,
         project_root: Path,
         *,
-        exclude: Optional[List[Pattern[str]]] = None,
+        ignore: Optional[List[str]] = None,
     ) -> List[DockerComposeScan]:
         project_root = project_root.resolve()
 
@@ -87,9 +87,9 @@ class DockerComposeScanner(Scanner):
             raise NotADirectoryError(project_root)
 
         results: List[DockerComposeScan] = []
-        exclude = exclude or []
+        ignore = [*(ignore or []), *self._settings.ignore]
 
-        for filepath in sorted(self._walk_root(project_root, self._settings.include, exclude)):
+        for filepath in sorted(self._walk_root(project_root, self._settings.match, ignore)):
             try:
                 result = self._parse_file(filepath)
 
@@ -119,7 +119,8 @@ def get_docker_compose_scanner(
     docker_binary: str = "docker",
     settings: Optional[DockerComposeSettings] = None,
     *,
-    include: Optional[List[Pattern[str]]] = None,
+    match: Optional[List[str]] = None,
+    ignore: Optional[List[str]] = None,
 ) -> DockerComposeScanner:
     settings = (
         settings if settings is not None
@@ -127,7 +128,8 @@ def get_docker_compose_scanner(
     )
 
     overrides = {
-        "include": include,
+        "match": match,
+        "ignore": ignore,
     }
 
     overrides = {

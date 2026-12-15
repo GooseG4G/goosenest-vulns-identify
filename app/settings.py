@@ -1,7 +1,6 @@
-import re
 from functools import lru_cache
 from pathlib import Path
-from typing import List, Pattern
+from typing import List
 
 from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -16,6 +15,7 @@ class ProjectSettings(BaseSettings):
     model_config = SettingsConfigDict(
         env_file=".env",
         env_file_encoding="utf-8",
+        env_ignore_empty=True,
         extra="ignore",
         frozen=True,
         populate_by_name=True,
@@ -27,17 +27,23 @@ class ProjectSettings(BaseSettings):
         description="Root directory of the project to analyze",
     )
 
-    exclude: List[Pattern[str]] = Field(
-        default_factory=lambda: [
-            re.compile(r"(^|/)(\.git|\.venv|venv|node_modules)(/|$)"),
-            re.compile(
-                r"(^|/)(__pycache__|\.mypy_cache|\.pytest_cache|\.ruff_cache)(/|$)"
-            ),
-            re.compile(r"(^|/)(dist|build)(/|$)"),
+    ignore: List[str] = Field(
+        default=[
+            ".git/",
+            ".venv/",
+            "venv/",
+            "node_modules/",
+            "__pycache__/",
+            ".mypy_cache/",
+            ".pytest_cache/",
+            ".ruff_cache/",
+            "dist/",
+            "build/",
         ],
-        alias="PROJECT_EXCLUDE",
-        description="Regular expressions for ignored project paths",
+        alias="PROJECT_IGNORE",
+        description="Git patterns for ignored project paths",
     )
+
 
 
 @lru_cache(maxsize=1)

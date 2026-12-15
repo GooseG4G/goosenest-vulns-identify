@@ -1,5 +1,5 @@
 from pathlib import Path
-from typing import List, Optional, Pattern
+from typing import List, Optional
 
 import crossplane
 
@@ -58,7 +58,7 @@ class NginxScanner(Scanner):
         self,
         project_root: Path,
         *,
-        exclude: Optional[List[Pattern[str]]] = None,
+        ignore: Optional[List[str]] = None,
     ) -> List[NginxScan]:
         project_root = project_root.resolve()
 
@@ -68,13 +68,13 @@ class NginxScanner(Scanner):
         if not project_root.is_dir():
             raise NotADirectoryError(project_root)
 
-        exclude = exclude or []
+        ignore = [*(ignore or []), *self._settings.ignore]
         results: List[NginxScan] = []
 
         filepaths = self._walk_root(
             project_root,
-            self._settings.include,
-            exclude,
+            self._settings.match,
+            ignore,
         )
 
         for filepath in sorted(filepaths):
@@ -98,17 +98,28 @@ class NginxScanner(Scanner):
 def get_nginx_scanner(
     settings: Optional[NginxSettings] = None,
     *,
-    include: Optional[List[Pattern[str]]] = None,
+    match: Optional[List[str]] = None,
+    ignore: Optional[List[str]] = None,
 ) -> NginxScanner:
     settings = (
         settings if settings is not None
         else get_nginx_settings()
     )
 
-    if include is not None:
+    overrides = {
+        "match": match,
+        "ignore": ignore,
+    }
+
+    overrides = {
+        key: value for key, value in overrides.items()
+        if value is not None
+    }
+
+    if overrides:
         settings = NginxSettings.model_validate({
             **settings.model_dump(),
-            "include": include,
+            **overrides,
         })
 
     return NginxScanner(settings=settings)

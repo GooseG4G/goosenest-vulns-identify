@@ -1,7 +1,7 @@
 import re
 
 from pathlib import Path
-from typing import List, Optional, Pattern
+from typing import List, Optional
 
 from packaging.requirements import Requirement
 
@@ -120,7 +120,7 @@ class RequirementsScanner(Scanner):
         self,
         project_root: Path,
         *,
-        exclude: Optional[List[Pattern[str]]] = None,
+        ignore: Optional[List[str]] = None,
     ) -> List[RequirementsScan]:
         project_root = project_root.resolve()
 
@@ -130,13 +130,13 @@ class RequirementsScanner(Scanner):
         if not project_root.is_dir():
             raise NotADirectoryError(project_root)
 
-        exclude = (exclude or [])
+        ignore = [*(ignore or []), *self._settings.ignore]
         results: List[RequirementsScan] = []
 
         filepaths = self._walk_root(
             project_root,
-            self._settings.include,
-            exclude
+            self._settings.match,
+            ignore
         )
 
         for filepath in sorted(filepaths):
@@ -160,7 +160,8 @@ class RequirementsScanner(Scanner):
 def get_requirements_scanner(
     settings: Optional[RequirementsSettings] = None,
     *,
-    include: Optional[List[Pattern[str]]] = None,
+    match: Optional[List[str]] = None,
+    ignore: Optional[List[str]] = None,
 ) -> RequirementsScanner:
     settings = (
         settings if settings is not None
@@ -168,7 +169,8 @@ def get_requirements_scanner(
     )
 
     overrides = {
-        "include": include,
+        "match": match,
+        "ignore": ignore,
     }
 
     overrides = {

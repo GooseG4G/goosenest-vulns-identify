@@ -7,6 +7,7 @@ from integrations.scanner.docker.compose.models import DockerComposeScan
 from integrations.scanner.docker.dockerfile.models import DockerfileScan
 from integrations.scanner.docker.image.models import DockerImageScan
 from integrations.scanner.requirements.models import RequirementsScan
+from integrations.scanner.nginx.models import NginxScan
 
 __all__ = ["DockerCollect", "CollectResult"]
 
@@ -37,6 +38,11 @@ class CollectResult(BaseModel):
     requirements: List[RequirementsScan] = Field(
         default_factory=list,
         description="Requirements file scan results",
+    )
+
+    nginx: List[NginxScan] = Field(
+        default_factory=list,
+        description="Nginx configuration scan results",
     )
 
     docker: DockerCollect = Field(

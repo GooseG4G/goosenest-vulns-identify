@@ -524,7 +524,7 @@ class DockerfileScanner(Scanner):
         self,
         project_root: Path,
         *,
-        exclude: Optional[List[Pattern[str]]] = None,
+        ignore: Optional[List[str]] = None,
     ) -> List[DockerfileScan]:
         project_root = project_root.resolve()
 
@@ -535,9 +535,9 @@ class DockerfileScanner(Scanner):
             raise NotADirectoryError(project_root)
 
         results: List[DockerfileScan] = []
-        exclude = (exclude or [])
+        ignore = [*(ignore or []), *self._settings.ignore]
 
-        for filepath in sorted(self._walk_root(project_root, self._settings.include, exclude)):
+        for filepath in sorted(self._walk_root(project_root, self._settings.match, ignore)):
             try:
                 result = self._parse_file(filepath)
 
@@ -558,7 +558,8 @@ class DockerfileScanner(Scanner):
 def get_dockerfile_scanner(
     settings: Optional[DockerfileSettings] = None,
     *,
-    include: Optional[List[Pattern[str]]] = None,
+    match: Optional[List[str]] = None,
+    ignore: Optional[List[str]] = None,
 ) -> DockerfileScanner:
     settings = (
         settings if settings is not None
@@ -566,7 +567,8 @@ def get_dockerfile_scanner(
     )
 
     overrides = {
-        "include": include,
+        "match": match,
+        "ignore": ignore,
     }
 
     overrides = {

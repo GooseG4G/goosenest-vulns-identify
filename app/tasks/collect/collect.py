@@ -6,6 +6,7 @@ from integrations.scanner.docker.compose import get_docker_compose_scanner
 from integrations.scanner.docker.dockerfile import get_dockerfile_scanner
 from integrations.scanner.docker.image import get_docker_image_scanner
 from integrations.scanner.requirements import get_requirements_scanner
+from integrations.scanner.nginx import get_nginx_scanner
 from settings import ProjectSettings, get_project_settings
 
 from .models import CollectResult, DockerCollect
@@ -34,7 +35,7 @@ def collect_task(
         .resolve()
     )
 
-    exclude = project_settings.exclude
+    ignore = project_settings.ignore
     docker_binary = docker_settings.binary
 
     logger.info(
@@ -44,20 +45,27 @@ def collect_task(
 
     docker_compose_results = (
         get_docker_compose_scanner(docker_binary=docker_binary)
-        .exec(project_root, exclude=exclude)
+        .exec(project_root, ignore=ignore)
     )
 
     dockerfile_results = (
         get_dockerfile_scanner().exec(
             project_root=project_root,
-            exclude=exclude,
+            ignore=ignore,
         )
     )
 
     requirement_results = (
         get_requirements_scanner().exec(
             project_root=project_root,
-            exclude=exclude,
+            ignore=ignore,
+        )
+    )
+
+    nginx_results = (
+        get_nginx_scanner().exec(
+            project_root=project_root,
+            ignore=ignore,
         )
     )
 
@@ -94,6 +102,7 @@ def collect_task(
     result = CollectResult(
         project=project_root,
         requirements=requirement_results,
+        nginx=nginx_results,
         docker=DockerCollect(
             compose=docker_compose_results,
             dockerfiles=dockerfile_results,

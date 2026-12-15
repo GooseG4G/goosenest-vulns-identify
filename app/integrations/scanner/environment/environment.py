@@ -1,4 +1,4 @@
-from typing import List, Optional, Pattern
+from typing import List, Optional
 from pathlib import Path
 
 from dotenv.parser import parse_stream
@@ -62,7 +62,7 @@ class EnvironmentScanner(Scanner):
 
     def exec(
         self, project_root: Path, *,
-        exclude: Optional[List[Pattern[str]]] = None,
+        ignore: Optional[List[str]] = None,
     ) -> List[EnvironmentScan]:
         project_root = project_root.resolve()
 
@@ -72,9 +72,10 @@ class EnvironmentScanner(Scanner):
         if not project_root.is_dir():
             raise NotADirectoryError(project_root)
 
+        ignore = [*(ignore or []), *self._settings.ignore]
         results = []
 
-        for filepath in sorted(self._walk_root(project_root, self._settings.include, exclude or [])):
+        for filepath in sorted(self._walk_root(project_root, self._settings.match, ignore)):
             try:
                 result = self._parse_file(filepath)
 
@@ -95,7 +96,8 @@ class EnvironmentScanner(Scanner):
 def get_environment_scanner(
     settings: Optional[EnvironmentSettings] = None,
     *,
-    include: Optional[List[Pattern[str]]] = None,
+    match: Optional[List[str]] = None,
+    ignore: Optional[List[str]] = None,
 ) -> EnvironmentScanner:
     settings = (
         settings if settings is not None
@@ -103,7 +105,8 @@ def get_environment_scanner(
     )
 
     overrides = {
-        "include": include,
+        "match": match,
+        "ignore": ignore,
     }
     
     overrides = {

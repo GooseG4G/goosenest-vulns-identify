@@ -264,7 +264,7 @@ class DockerfileScannerTests(unittest.TestCase):
     def test_custom_path_pattern_and_file_error(self):
         scanner = get_dockerfile_scanner(
             DockerfileSettings(_env_file=None),
-            include=[re.compile(r"custom$")],
+            match=["custom"],
         )
         (self.root / "custom").write_bytes(bytes([255]))
         result = scanner.exec(self.root)[0]

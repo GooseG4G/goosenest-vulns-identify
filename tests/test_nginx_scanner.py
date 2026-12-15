@@ -18,7 +18,7 @@ class NginxScannerTests(unittest.TestCase):
             )
             (config / "ignored.conf").write_text("server {}", encoding="utf-8")
 
-            results = get_nginx_scanner().exec(root, exclude=[re.compile("ignored")])
+            results = get_nginx_scanner().exec(root, ignore=["ignored*"])
 
             self.assertEqual(len(results), 1)
             self.assertIsNone(results[0].error)
