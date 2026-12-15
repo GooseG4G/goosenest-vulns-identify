@@ -160,7 +160,7 @@ async def osv_vuln_task(
     client = get_osv_client()
 
     response = await client.post(
-        "/querybatch",
+        "/v1/querybatch",
         json=batch.model_dump(exclude_none=True, by_alias=True),
     )
 
@@ -174,7 +174,7 @@ async def osv_vuln_task(
     })
 
     detail_responses = await asyncio.gather(*(
-        client.get(f"/vulns/{vulnerability_id}")
+        client.get(f"/v1/vulns/{vulnerability_id}")
         for vulnerability_id in vulnerability_ids
     ))
 

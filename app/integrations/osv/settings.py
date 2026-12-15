@@ -20,7 +20,7 @@ class OsvSettings(BaseSettings):
     )
 
     base_url: HttpUrl = Field(
-        default="https://api.osv.dev/v1",
+        default="https://api.osv.dev",
         alias="OSV_BASE_URL",
         description="OSV API base URL",
     )

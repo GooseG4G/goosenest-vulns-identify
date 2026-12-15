@@ -15,7 +15,7 @@ class OsvTests(unittest.IsolatedAsyncioTestCase):
     async def test_client_uses_default_settings(self):
         client = get_osv_client()
 
-        self.assertEqual(str(client.base_url), "https://api.osv.dev/v1/")
+        self.assertEqual(str(client.base_url), "https://api.osv.dev")
         self.assertEqual(client.headers["Accept"], "application/json")
         self.assertNotIn("Authorization", client.headers)
 

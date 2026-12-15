@@ -38,7 +38,7 @@ class VulnsCollectTests(unittest.TestCase):
         self.assertEqual(len(results), 1)
         self.assertEqual(results[0].summary, "Summary")
         self.assertEqual([package.name for package in results[0].packages], ["first", "second"])
-        client.get.assert_awaited_once_with('/vulns/OSV-1')
+        client.get.assert_awaited_once_with('/v1/vulns/OSV-1')
 
     def test_same_package_preserves_sources_and_distinguishes_ecosystem(self):
         package = PackageDeclarationScan(name="requests", version="2.0", reference="requests==2.0", line=4)

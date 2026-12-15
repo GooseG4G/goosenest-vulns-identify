@@ -220,7 +220,7 @@ async def _fetch_osv_batch(
     )
 
     response = await client.post(
-        "/querybatch",
+        "/v1/querybatch",
         json=batch_request.model_dump(
             mode="json",
             exclude_none=True,
@@ -342,7 +342,7 @@ async def _fetch_osv_vulns(packages: VulnPackageByKey) -> List[VulnResult]:
                 
                 continue
             
-            response = await client.get(f"/vulns/{vuln.id}")
+            response = await client.get(f"/v1/vulns/{vuln.id}")
             response.raise_for_status()
 
             data = response.json()
