@@ -1,6 +1,6 @@
 from typing import Dict
 
-from integrations.scanner.packages.enums import PackageManager
+from matchers.packages.enums import PackageManager
 
 from .enums import OsvPackageEcosystem
 

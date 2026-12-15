@@ -2,10 +2,10 @@ import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from app.integrations.scanner.scanner import Scanner
+from app.matchers import Matcher
 
 
-class ScannerTests(unittest.TestCase):
+class MatcherTests(unittest.TestCase):
     def test_walk_filters_directories_and_files(self):
         with TemporaryDirectory() as temporary:
             root = Path(temporary)
@@ -17,7 +17,7 @@ class ScannerTests(unittest.TestCase):
             match = ["*.txt"]
             ignore = ["skip/", "src/ignore.txt"]
 
-            files = list(Scanner()._walk_root(root, match, ignore))
+            files = list(Matcher()._walk_root(root, match, ignore))
 
             self.assertEqual(
                 set(files),
@@ -36,7 +36,7 @@ class ScannerTests(unittest.TestCase):
             match = ["*", "**/*"]
             ignore = [".git/", ".venv/", "*.conf", "!nginx/nginx.conf"]
 
-            files = list(Scanner()._walk_root(root, match, ignore))
+            files = list(Matcher()._walk_root(root, match, ignore))
 
             self.assertEqual(
                 {path.relative_to(root).as_posix() for path in files},
@@ -51,7 +51,7 @@ class ScannerTests(unittest.TestCase):
             path.touch()
 
             ignore = [".venv/", "!.venv/"]
-            files = list(Scanner()._walk_root(root, ["requirements.txt"], ignore))
+            files = list(Matcher()._walk_root(root, ["requirements.txt"], ignore))
 
             self.assertEqual(files, [path])
 

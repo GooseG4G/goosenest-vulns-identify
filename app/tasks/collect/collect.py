@@ -1,69 +1,45 @@
 import logging
-from typing import Optional
+from pathlib import Path
+from typing import List
 
-from integrations.scanner.docker import DockerSettings, get_docker_settings
-from integrations.scanner.docker.compose import get_docker_compose_scanner
-from integrations.scanner.docker.dockerfile import get_dockerfile_scanner
-from integrations.scanner.docker.image import get_docker_image_scanner
-from integrations.scanner.requirements import get_requirements_scanner
-from integrations.scanner.nginx import get_nginx_scanner
-from settings import ProjectSettings, get_project_settings
+from .models import CollectResult, DockerCollect, SecretCollect
 
-from .models import CollectResult, DockerCollect
+from matchers.docker.settings import DockerSettings
+from matchers.docker.compose import get_docker_compose_matcher
+from matchers.docker.dockerfile import get_dockerfile_matcher
+from matchers.docker.image import get_docker_image_matcher
+from matchers.environment.environment import get_environment_matcher
+from matchers.nginx import get_nginx_matcher
+from matchers.requirements import get_requirements_matcher
+from matchers.secrets.content import get_secret_content_matcher
+from matchers.secrets.files import get_secret_file_matcher
+from settings.matchers import MatchersSettings
+from settings.matchers.docker import DockerMatchersSettings
+from settings.matchers.secrets import SecretsSettings
+from settings.project import ProjectSettings
 
 __all__ = ["collect_task"]
 
 logger = logging.getLogger(__name__)
 
 
-def collect_task(
-    project_settings: Optional[ProjectSettings] = None,
-    docker_settings: Optional[DockerSettings] = None,
-) -> CollectResult:
-    project_settings = (
-        project_settings if project_settings is not None
-        else get_project_settings()
-    )
-
-    docker_settings = (
-        docker_settings if docker_settings is not None
-        else get_docker_settings()
-    )
-
-    project_root = (
-        project_settings.project_root
-        .resolve()
-    )
-
-    ignore = project_settings.ignore
-    docker_binary = docker_settings.binary
-
-    logger.info(
-        "🔄 Collecting project %s",
-        project_root,
-    )
-
+def _collect_docker(
+    project_root: Path,
+    docker_binary: str,
+    settings: DockerMatchersSettings,
+    *,
+    ignore: List[str],
+) -> DockerCollect:
     docker_compose_results = (
-        get_docker_compose_scanner(docker_binary=docker_binary)
+        get_docker_compose_matcher(
+            docker_binary=docker_binary,
+            settings=settings.compose,
+        )
         .exec(project_root, ignore=ignore)
     )
 
     dockerfile_results = (
-        get_dockerfile_scanner().exec(
-            project_root=project_root,
-            ignore=ignore,
-        )
-    )
-
-    requirement_results = (
-        get_requirements_scanner().exec(
-            project_root=project_root,
-            ignore=ignore,
-        )
-    )
-
-    nginx_results = (
-        get_nginx_scanner().exec(
+        get_dockerfile_matcher(settings=settings.dockerfile).exec(
             project_root=project_root,
             ignore=ignore,
         )
@@ -95,19 +71,106 @@ def collect_task(
     ]
 
     docker_image_results = (
-        get_docker_image_scanner(docker_binary=docker_binary)
+        get_docker_image_matcher(docker_binary=docker_binary)
         .exec(docker_images)
+    )
+
+    result = DockerCollect(
+        compose=docker_compose_results,
+        dockerfiles=dockerfile_results,
+        images=docker_image_results,
+    )
+
+    return result
+
+
+def _collect_secrets(
+    project_root: Path,
+    settings: SecretsSettings,
+    *,
+    ignore: List[str],
+) -> SecretCollect:
+    secret_results = (
+        get_secret_content_matcher(settings=settings.content).exec(
+            project_root=project_root,
+            ignore=ignore,
+        )
+    )
+
+    secret_file_results = (
+        get_secret_file_matcher(settings=settings.files).exec(
+            project_root=project_root,
+            ignore=ignore,
+        )
+    )
+
+    result = SecretCollect(
+        secrets=secret_results,
+        files=secret_file_results,
+    )
+
+    return result
+
+
+def collect_task(
+    project_settings: ProjectSettings,
+    matcher_settings: MatchersSettings,
+    docker_settings: DockerSettings,
+) -> CollectResult:
+    project_root = (
+        project_settings.root
+        .resolve()
+    )
+
+    ignore = project_settings.ignore
+    docker_binary = docker_settings.binary
+
+    logger.info(
+        "🔄 Collecting project %s",
+        project_root,
+    )
+
+    docker_result = _collect_docker(
+        project_root,
+        docker_binary,
+        matcher_settings.docker,
+        ignore=ignore,
+    )
+
+    requirement_results = (
+        get_requirements_matcher(settings=matcher_settings.requirements).exec(
+            project_root=project_root,
+            ignore=ignore,
+        )
+    )
+
+    nginx_results = (
+        get_nginx_matcher(settings=matcher_settings.nginx).exec(
+            project_root=project_root,
+            ignore=ignore,
+        )
+    )
+
+    environment_results = (
+        get_environment_matcher(settings=matcher_settings.environment).exec(
+            project_root=project_root,
+            ignore=ignore,
+        )
+    )
+
+    secret_result = _collect_secrets(
+        project_root,
+        matcher_settings.secrets,
+        ignore=ignore,
     )
 
     result = CollectResult(
         project=project_root,
         requirements=requirement_results,
         nginx=nginx_results,
-        docker=DockerCollect(
-            compose=docker_compose_results,
-            dockerfiles=dockerfile_results,
-            images=docker_image_results,
-        ),
+        environment=environment_results,
+        secrets=secret_result,
+        docker=docker_result,
     )
 
     logger.info(

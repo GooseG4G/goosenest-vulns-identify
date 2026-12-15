@@ -2,10 +2,10 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from app.integrations.scanner.secrets.files.files import get_secret_file_scanner
+from app.matchers.secrets.files.files import get_secret_file_matcher
 
 
-class SecretFileScannerTests(unittest.TestCase):
+class SecretFileMatcherTests(unittest.TestCase):
     def test_finds_candidates_by_filename(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
@@ -15,7 +15,7 @@ class SecretFileScannerTests(unittest.TestCase):
             (root / "ignored.key").write_text("ignored", encoding="utf-8")
             (root / "credentials.json").write_text("{}", encoding="utf-8")
 
-            results = get_secret_file_scanner().exec(root, ignore=["ignored*"])
+            results = get_secret_file_matcher().exec(root, ignore=["ignored*"])
             files = {item.path.name: item for item in results}
 
             self.assertEqual(set(files), {"bundle.pem", "credentials.json"})
@@ -26,7 +26,7 @@ class SecretFileScannerTests(unittest.TestCase):
             root = Path(directory)
             (root / "sample.conf").write_text("CUSTOM_MARKER\n", encoding="utf-8")
             (root / "token.txt").write_text("ordinary", encoding="utf-8")
-            scanner = get_secret_file_scanner(
+            scanner = get_secret_file_matcher(
                 match=["sample.conf"],
             )
 

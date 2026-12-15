@@ -6,20 +6,20 @@ from tempfile import TemporaryDirectory
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "app"))
 
-from integrations.scanner.docker.dockerfile.dockerfile import get_dockerfile_scanner
-from integrations.scanner.docker.dockerfile.settings import DockerfileSettings
+from matchers.docker.dockerfile.dockerfile import get_dockerfile_matcher
+from matchers.docker.dockerfile.settings import DockerfileSettings
 
 
-class DockerfileScannerTests(unittest.TestCase):
+class DockerfileMatcherTests(unittest.TestCase):
     def setUp(self):
         temporary = TemporaryDirectory()
         self.addCleanup(temporary.cleanup)
         self.root = Path(temporary.name)
-        self.scanner = get_dockerfile_scanner(DockerfileSettings(_env_file=None))
+        self.matcher = get_dockerfile_matcher(DockerfileSettings())
 
     def scan(self, source):
         (self.root / "Dockerfile").write_text(source, encoding="utf-8")
-        return self.scanner.exec(self.root)[0]
+        return self.matcher.exec(self.root)[0]
 
     def packages(self, result):
         return [
@@ -262,8 +262,8 @@ class DockerfileScannerTests(unittest.TestCase):
         self.assertIn("Unexpected pip option: -r", result.runs[1].pip.error.message)
 
     def test_custom_path_pattern_and_file_error(self):
-        scanner = get_dockerfile_scanner(
-            DockerfileSettings(_env_file=None),
+        scanner = get_dockerfile_matcher(
+            DockerfileSettings(),
             match=["custom"],
         )
         (self.root / "custom").write_bytes(bytes([255]))

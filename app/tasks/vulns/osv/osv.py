@@ -2,13 +2,13 @@ import asyncio
 import logging
 from typing import Dict, List, Optional, Tuple
 
-from integrations.scanner.docker.dockerfile.models import DockerfileScan
-from integrations.scanner.docker.image.models import DockerImageScan
+from matchers.docker.dockerfile.models import DockerfileMatch
+from matchers.docker.image.models import DockerImageMatch
 from integrations.osv import get_osv_client
 from integrations.osv.query.models import OsvQueryPackage, OsvQueryRequest
 from integrations.osv.query.batch.models import OsvBatchQueryRequest, OsvBatchQueryResponse
 from integrations.osv.vulns.models import OsvVulnEntity
-from integrations.scanner.requirements.models import RequirementsScan
+from matchers.requirements.models import RequirementsMatch
 
 from .models import (
     DockerfilePackageSource,
@@ -25,9 +25,9 @@ __all__ = ["osv_vuln_task"]
 
 
 async def osv_vuln_task(
-    images: List[DockerImageScan],
-    requirements: Optional[List[RequirementsScan]] = None,
-    dockerfiles: Optional[List[DockerfileScan]] = None,
+    images: List[DockerImageMatch],
+    requirements: Optional[List[RequirementsMatch]] = None,
+    dockerfiles: Optional[List[DockerfileMatch]] = None,
 ) -> OsvVulnerabilityResult:
     queries: Dict[Tuple[str, str, str], OsvQueryRequest] = {}
     sources: Dict[Tuple[str, str, str], List[OsvPackageSource]] = {}

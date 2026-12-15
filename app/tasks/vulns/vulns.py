@@ -30,15 +30,15 @@ from integrations.osv import get_osv_client
 from integrations.osv.vulns.models import OsvVulnEntity
 from integrations.osv.mappings import OSV_PACKAGE_ECOSYSTEM_BY_MANAGER
 
-from integrations.scanner.packages.enums import PackageManager
-from integrations.scanner.requirements.models import RequirementsScan
-from integrations.scanner.docker.image.models import DockerImageScan
-from integrations.scanner.docker.dockerfile.models import DockerfileScan
+from matchers.packages.enums import PackageManager
+from matchers.requirements.models import RequirementsMatch
+from matchers.docker.image.models import DockerImageMatch
+from matchers.docker.dockerfile.models import DockerfileMatch
 
 __all__ = ["vulns_task"]
 
 
-def _collect_requirement_packages(requirements: List[RequirementsScan],) -> VulnPackageByKey:
+def _collect_requirement_packages(requirements: List[RequirementsMatch],) -> VulnPackageByKey:
     sources: VulnSourcesByPackage = defaultdict(list)
 
     for requirement in requirements:
@@ -79,7 +79,7 @@ def _collect_requirement_packages(requirements: List[RequirementsScan],) -> Vuln
     return packages
 
 
-def _collect_dockerfile_packages(dockerfiles: List[DockerfileScan],) -> VulnPackageByKey:
+def _collect_dockerfile_packages(dockerfiles: List[DockerfileMatch],) -> VulnPackageByKey:
     sources: VulnSourcesByPackage = defaultdict(list)
 
     for dockerfile in dockerfiles:
@@ -128,7 +128,7 @@ def _collect_dockerfile_packages(dockerfiles: List[DockerfileScan],) -> VulnPack
     return packages
 
 
-def _collect_docker_image_packages(images: List[DockerImageScan]) -> VulnPackageByKey:
+def _collect_docker_image_packages(images: List[DockerImageMatch]) -> VulnPackageByKey:
     sources: VulnSourcesByPackage = defaultdict(list)
 
     for image in images:

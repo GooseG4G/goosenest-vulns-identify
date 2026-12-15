@@ -4,9 +4,9 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "app"))
 
-from integrations.scanner.docker.compose.models import DockerComposeScan
-from integrations.scanner.docker.dockerfile.models import DockerfileScan
-from integrations.scanner.requirements.models import RequirementsScan
+from matchers.docker.compose.models import DockerComposeMatch
+from matchers.docker.dockerfile.models import DockerfileMatch
+from matchers.requirements.models import RequirementsMatch
 from tasks.collect.models import CollectResult, DockerCollect
 from tasks.issues.ports import ports_task
 from tasks.issues.ports.settings import PortsSettings
@@ -16,19 +16,19 @@ from tasks.report.report import report_task
 
 class IssueTests(unittest.TestCase):
     def test_versions_in_each_source(self):
-        requirements = RequirementsScan(path="requirements.txt", packages=[
+        requirements = RequirementsMatch(path="requirements.txt", packages=[
             {"name": "requests", "reference": "requests>=2", "pinned": False, "line": 1},
             {"name": "flask", "pinned": True},
             {"reference": "invalid", "pinned": None},
         ])
-        dockerfile = DockerfileScan(path="Dockerfile", stages=[
+        dockerfile = DockerfileMatch(path="Dockerfile", stages=[
             {"line": 1, "image": "python:latest"},
             {"line": 2, "image": "python:3.12"},
             {"line": 3, "image": "python@sha256:abc"},
         ], runs=[
             {"line": 4, "apt": {"packages": [{"name": "curl", "pinned": False}]}}
         ])
-        compose = DockerComposeScan(path="docker-compose.yml", config={
+        compose = DockerComposeMatch(path="docker-compose.yml", config={
             "services": {"db": {"image": "postgres"}, "web": {"image": "nginx:1.27"}}
         })
         collected = CollectResult(
@@ -46,7 +46,7 @@ class IssueTests(unittest.TestCase):
         self.assertEqual(results[-1].service, "db")
 
     def test_ports_are_checked_per_service_and_reported(self):
-        compose = DockerComposeScan(path="docker-compose.yml", config={
+        compose = DockerComposeMatch(path="docker-compose.yml", config={
             "services": {
                 "web": {"ports": [
                     {"target": 80, "published": "8080", "protocol": "tcp"},
@@ -66,14 +66,14 @@ class IssueTests(unittest.TestCase):
         self.assertIn("Недостатки конфигурации", report_task([], issues=results))
 
     def test_empty_allowlist_rejects_published_port(self):
-        compose = DockerComposeScan(config={"services": {
+        compose = DockerComposeMatch(config={"services": {
             "web": {"ports": [{"target": 80, "published": "8080"}]}
         }})
         results = ports_task(DockerCollect(compose=[compose]), PortsSettings.model_validate({"web": []}))
         self.assertEqual(len(results), 1)
 
     def test_service_without_allowlist_rejects_published_ports(self):
-        compose = DockerComposeScan(config={"services": {
+        compose = DockerComposeMatch(config={"services": {
             "web": {"ports": [
                 {"target": 80, "published": "80"},
                 {"target": 443, "published": "443"},

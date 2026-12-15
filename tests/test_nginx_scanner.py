@@ -3,10 +3,10 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from app.integrations.scanner.nginx.nginx import get_nginx_scanner
+from app.matchers.nginx.nginx import get_nginx_matcher
 
 
-class NginxScannerTests(unittest.TestCase):
+class NginxMatcherTests(unittest.TestCase):
     def test_parses_blocks_and_respects_exclude(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
@@ -18,7 +18,7 @@ class NginxScannerTests(unittest.TestCase):
             )
             (config / "ignored.conf").write_text("server {}", encoding="utf-8")
 
-            results = get_nginx_scanner().exec(root, ignore=["ignored*"])
+            results = get_nginx_matcher().exec(root, ignore=["ignored*"])
 
             self.assertEqual(len(results), 1)
             self.assertIsNone(results[0].error)
@@ -34,7 +34,7 @@ class NginxScannerTests(unittest.TestCase):
             (root / "nginx").mkdir()
             (root / "nginx" / "nginx.conf").write_text("server {", encoding="utf-8")
 
-            results = get_nginx_scanner().exec(root)
+            results = get_nginx_matcher().exec(root)
 
             self.assertEqual(len(results), 1)
             self.assertIsNotNone(results[0].error)

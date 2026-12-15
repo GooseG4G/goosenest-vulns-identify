@@ -3,7 +3,7 @@ from typing import DefaultDict, Dict, List, Tuple, TypeAlias
 from .models import VulnPackage
 from .sources.types import VulnSource
 
-from integrations.scanner.packages.enums import PackageManager
+from matchers.packages.enums import PackageManager
 
 __all__ = [
     "VulnPackageKey",

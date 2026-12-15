@@ -7,12 +7,12 @@ from unittest.mock import AsyncMock, Mock, patch
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "app"))
 
 from integrations.osv.query.models import OsvQueryResponse
-from integrations.scanner.packages.enums import PackageManager
-from integrations.scanner.docker.dockerfile.models import DockerfileRun, DockerfileScan
-from integrations.scanner.docker.image.models import DockerImageScan
-from integrations.scanner.docker.models import DockerImage
-from integrations.scanner.packages.declarations.models import PackageDeclarationScan
-from integrations.scanner.requirements.models import RequirementsScan
+from matchers.packages.enums import PackageManager
+from matchers.docker.dockerfile.models import DockerfileRun, DockerfileMatch
+from matchers.docker.image.models import DockerImageMatch
+from matchers.docker.models import DockerImage
+from matchers.packages.declarations.models import PackageDeclarationMatch
+from matchers.requirements.models import RequirementsMatch
 from tasks.collect.models import CollectResult, DockerCollect
 from tasks.vulns.models import VulnPackage
 from tasks.vulns.sources.models import DockerfileSource, DockerImageSource, RequirementsSource
@@ -41,11 +41,11 @@ class VulnsCollectTests(unittest.TestCase):
         client.get.assert_awaited_once_with('/v1/vulns/OSV-1')
 
     def test_same_package_preserves_sources_and_distinguishes_ecosystem(self):
-        package = PackageDeclarationScan(name="requests", version="2.0", reference="requests==2.0", line=4)
-        requirements = [RequirementsScan(path="requirements.txt", packages=[package, PackageDeclarationScan(name="missing")])]
+        package = PackageDeclarationMatch(name="requests", version="2.0", reference="requests==2.0", line=4)
+        requirements = [RequirementsMatch(path="requirements.txt", packages=[package, PackageDeclarationMatch(name="missing")])]
         run = DockerfileRun(line=7, pip={"packages": [package]}, apt={"packages": [package]})
-        image = DockerImageScan(image=DockerImage.model_validate("python:3"), pip={"packages": [{"name": "requests", "version": "2.0"}]})
-        docker = DockerCollect(dockerfiles=[DockerfileScan(path="Dockerfile", runs=[run])], images=[image])
+        image = DockerImageMatch(image=DockerImage.model_validate("python:3"), pip={"packages": [{"name": "requests", "version": "2.0"}]})
+        docker = DockerCollect(dockerfiles=[DockerfileMatch(path="Dockerfile", runs=[run])], images=[image])
         key = ("requests", "2.0", PackageManager.PIP)
         requirement_packages = _collect_requirement_packages(requirements)
         docker_packages = _collect_docker_packages(docker)

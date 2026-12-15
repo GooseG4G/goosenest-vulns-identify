@@ -5,6 +5,7 @@ pydantic==2.14.4
 pydantic-settings==2.16.4
 
 python-dotenv==1.2.2
+PyYAML==6.0.4
 python-debian==1.1.1
 dockerfile==3.4.0
 tree-sitter==0.27.0

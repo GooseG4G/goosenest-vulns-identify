@@ -4,7 +4,7 @@ from .models import VersionIssue
 
 from ...collect.models import CollectResult
 
-from integrations.scanner.docker.models import DockerImage
+from matchers.docker.models import DockerImage
 
 __all__ = ["versions_task"]
 

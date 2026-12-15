@@ -1,0 +1,86 @@
+docker: docker
+git: git
+
+project:
+  root: /path/to/project
+  branch:
+  ignore: [
+    .git/, .venv/, venv/, node_modules/,
+    __pycache__/, .mypy_cache/, .pytest_cache/, .ruff_cache/,
+    dist/, build/
+  ]
+
+matchers:
+  docker:
+    dockerfile: [Dockerfile, .dockerfile]
+
+    compose:
+      match: [
+        docker-compose.yml,
+        docker-compose.yaml
+      ]
+
+      ignore: []
+
+  requirements:
+    match: [requirements.txt]
+    ignore: []
+
+  environment:
+    match: [.env]
+    ignore: []
+
+  nginx:
+    match: [
+      "**/nginx/nginx.conf",
+      "**/nginx/conf.d/*.conf"
+    ]
+
+    ignore: []
+
+  secrets:
+    content:
+      match: ["*"]
+      ignore: [.env]
+
+    files:
+      match: [
+        "*.key", "*.priv", "*.pem", "*.p12", "*.pfx",
+        "*password*", "*secret*", "*token*", "*credential*",
+        id_rsa, id_ed25519, id_ecdsa, id_dsa
+      ]
+
+      ignore: []
+
+tasks:
+  issues:
+    ports:
+      web: [80, 443]
+      api:
+        publish: [8080]
+
+      services:
+        redis: []
+        db:
+          publish: []
+
+    secrets:
+      environment:
+        match: [
+          "*PASSWORD*",
+          "*TOKEN*",
+          "*SECRET*"
+        ]
+
+        services:
+          web:
+            variables: [DB_PASSWORD]
+          db:
+            variables: [DB_PASSWORD]
+
+      files:
+        services:
+          web:
+            files: [secrets/db_password]
+          db:
+            files: [secrets/db_password]

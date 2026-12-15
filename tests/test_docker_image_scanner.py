@@ -2,12 +2,12 @@ import subprocess
 import unittest
 from unittest.mock import patch
 
-from app.integrations.scanner.docker.image.image import get_docker_image_scanner
+from app.matchers.docker.image.image import get_docker_image_matcher
 
 
-class DockerImageScannerTests(unittest.TestCase):
+class DockerImageMatcherTests(unittest.TestCase):
     def setUp(self):
-        self.scanner = get_docker_image_scanner(docker_binary="docker-test")
+        self.matcher = get_docker_image_matcher(docker_binary="docker-test")
 
     def test_scans_installed_packages(self):
         processes = [
@@ -16,8 +16,8 @@ class DockerImageScannerTests(unittest.TestCase):
             subprocess.CompletedProcess([], 0, stdout="busybox-1.36\n", stderr=""),
         ]
 
-        with patch("app.integrations.scanner.docker.image.image.subprocess.run", side_effect=processes) as run:
-            result = self.scanner.exec(["debian:12"])[0]
+        with patch("app.matchers.docker.image.image.subprocess.run", side_effect=processes) as run:
+            result = self.matcher.exec(["debian:12"])[0]
 
         self.assertIsNone(result.error)
         self.assertEqual([(p.name, p.version) for p in result.apt.packages], [("curl", "7.88.1")])
@@ -33,8 +33,8 @@ class DockerImageScannerTests(unittest.TestCase):
             subprocess.CompletedProcess([], 0, stdout="", stderr=""),
         ]
 
-        with patch("app.integrations.scanner.docker.image.image.subprocess.run", side_effect=processes):
-            result = self.scanner.exec(["alpine:3.20"])[0]
+        with patch("app.matchers.docker.image.image.subprocess.run", side_effect=processes):
+            result = self.matcher.exec(["alpine:3.20"])[0]
 
         self.assertIsNone(result.error)
         self.assertEqual(result.apt.error.type, "ValueError")
@@ -42,8 +42,8 @@ class DockerImageScannerTests(unittest.TestCase):
         self.assertIsNone(result.pip.error)
 
     def test_invalid_image_is_reported_without_running_docker(self):
-        with patch("app.integrations.scanner.docker.image.image.subprocess.run") as run:
-            result = self.scanner.exec(["invalid image"])[0]
+        with patch("app.matchers.docker.image.image.subprocess.run") as run:
+            result = self.matcher.exec(["invalid image"])[0]
 
         self.assertEqual(result.error.type, "ValueError")
         run.assert_not_called()
