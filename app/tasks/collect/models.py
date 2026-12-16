@@ -33,7 +33,7 @@ class DockerCollect(BaseModel):
 
 
 class SecretCollect(BaseModel):
-    secrets: List[SecretsMatch] = Field(
+    content: List[SecretsMatch] = Field(
         default_factory=list,
         description="Secret content scan results",
     )

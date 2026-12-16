@@ -66,7 +66,7 @@ class SettingsPipelineTests(unittest.TestCase):
             self.assertEqual([item.path.name for item in collected.requirements], ["dependencies.txt"])
             self.assertEqual([item.path.name for item in collected.environment], [".env"])
             self.assertEqual([item.path.name for item in collected.secrets.files], ["secret.key"])
-            self.assertIn("secret.key", [item.path.name for item in collected.secrets.secrets])
+            self.assertIn("secret.key", [item.path.name for item in collected.secrets.content])
             self.assertEqual([item.published for item in ports], [8080])
 
 

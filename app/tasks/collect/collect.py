@@ -90,7 +90,7 @@ def _collect_secrets(
     *,
     ignore: List[str],
 ) -> SecretCollect:
-    secret_results = (
+    content_results = (
         get_secret_content_matcher(settings=settings.content).exec(
             project_root=project_root,
             ignore=ignore,
@@ -105,7 +105,7 @@ def _collect_secrets(
     )
 
     result = SecretCollect(
-        secrets=secret_results,
+        content=content_results,
         files=secret_file_results,
     )
 

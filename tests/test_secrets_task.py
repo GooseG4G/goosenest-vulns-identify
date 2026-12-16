@@ -1,0 +1,41 @@
+import sys
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "app"))
+
+from matchers.docker.compose.models import DockerComposeMatch
+from matchers.secrets.content.models import SecretMatch, SecretsMatch
+from matchers.secrets.files.models import SecretFileMatch
+from tasks.collect.models import CollectResult, DockerCollect, SecretCollect
+from tasks.secrets import secrets_task
+from tasks.secrets.settings import SecretsTaskEnvironment
+
+
+class SecretsTaskTests(unittest.TestCase):
+    def test_collects_names_and_files_with_matching_content(self):
+        compose = DockerComposeMatch(config={"services": {
+            "web": {"environment": {"DB_PASSWORD": "value", "PASSWORD_FILE": "file"}},
+            "worker": {"environment": {"DB_PASSWORD": "value", "API_TOKEN": "value"}},
+        }})
+        collected = CollectResult(
+            project=Path("."),
+            docker=DockerCollect(compose=[compose]),
+            secrets=SecretCollect(
+                files=[SecretFileMatch(path="secret.key"), SecretFileMatch(path="empty.key")],
+                content=[SecretsMatch(path="secret.key", matches=[SecretMatch(line=1)])],
+            ),
+        )
+        settings = SecretsTaskEnvironment(
+            match=["*PASSWORD*", "*TOKEN*"],
+            ignore=["*PASSWORD_FILE*"],
+        )
+
+        result = secrets_task(collected, settings)
+
+        self.assertEqual(result.environment, {"DB_PASSWORD", "API_TOKEN"})
+        self.assertEqual(result.files, {Path("secret.key").resolve()})
+
+
+if __name__ == "__main__":
+    unittest.main()
