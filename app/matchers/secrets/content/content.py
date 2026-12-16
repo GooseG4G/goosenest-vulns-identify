@@ -4,8 +4,8 @@ from typing import List, Optional
 from detect_secrets import SecretsCollection
 from detect_secrets.settings import default_settings
 
-from .enums import SecretType
-from .models import SecretMatch, SecretsMatch
+from .enums import SecretContentType
+from .models import SecretContentMatch, SecretsContentMatch
 from .settings import SecretContentMatcherSettings
 
 from ...models import MatchError
@@ -25,8 +25,8 @@ class SecretContentMatcher(Matcher):
     def settings(self) -> SecretContentMatcherSettings:
         return self._settings
 
-    def _parse_secrets(self, filepath: Path) -> Optional[SecretsMatch]:
-        matches: List[SecretMatch] = []
+    def _parse_secrets(self, filepath: Path) -> Optional[SecretsContentMatch]:
+        matches: List[SecretContentMatch] = []
 
         with filepath.open("rb"):
             pass
@@ -42,10 +42,10 @@ class SecretContentMatcher(Matcher):
         for _, secret in collection:
             secret_type = None
 
-            if secret.type in SecretType:
-                secret_type = SecretType(secret.type)
+            if secret.type in SecretContentType:
+                secret_type = SecretContentType(secret.type)
 
-            match = SecretMatch(
+            match = SecretContentMatch(
                 line=secret.line_number,
                 type=secret_type,
             )
@@ -60,7 +60,7 @@ class SecretContentMatcher(Matcher):
 
                     match.reference = line.rstrip("\r\n")
 
-        result = SecretsMatch(
+        result = SecretsContentMatch(
             path=filepath,
             matches=matches,
         )
@@ -72,7 +72,7 @@ class SecretContentMatcher(Matcher):
         project_root: Path,
         *,
         ignore: Optional[List[str]] = None,
-    ) -> List[SecretsMatch]:
+    ) -> List[SecretsContentMatch]:
         project_root = project_root.resolve()
 
         if not project_root.exists():
@@ -82,7 +82,7 @@ class SecretContentMatcher(Matcher):
             raise NotADirectoryError(project_root)
 
         ignore = [*(ignore or []), *self._settings.ignore]
-        results: List[SecretsMatch] = []
+        results: List[SecretsContentMatch] = []
 
         filepaths = self._walk_root(
             project_root,
@@ -95,7 +95,7 @@ class SecretContentMatcher(Matcher):
                 result = self._parse_secrets(filepath)
 
             except (OSError, UnicodeError) as error:
-                result = SecretsMatch(
+                result = SecretsContentMatch(
                     path=filepath,
                     error=MatchError(
                         type=type(error).__name__,

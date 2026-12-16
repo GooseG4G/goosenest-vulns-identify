@@ -9,7 +9,7 @@ from .settings import SecretsTaskEnvironment
 from ..collect.models import CollectResult
 
 from matchers.docker.compose.models import DockerComposeMatch
-from matchers.secrets.content.models import SecretsMatch
+from matchers.secrets.content.models import SecretsContentMatch
 from matchers.secrets.files.models import SecretFileMatch
 
 __all__ = ["secrets_task"]
@@ -54,7 +54,7 @@ def _collect_environment(
 
 
 def _collect_files(
-    content_matches: List[SecretsMatch],
+    content_matches: List[SecretsContentMatch],
     file_matches: List[SecretFileMatch],
 ) -> Set[Path]:
     content_paths: Set[Path] = set()

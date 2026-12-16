@@ -5,7 +5,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "app"))
 
 from matchers.docker.compose.models import DockerComposeMatch
-from matchers.secrets.content.models import SecretMatch, SecretsMatch
+from matchers.secrets.content.models import SecretContentMatch, SecretsContentMatch
 from matchers.secrets.files.models import SecretFileMatch
 from tasks.collect.models import CollectResult, DockerCollect, SecretCollect
 from tasks.secrets import secrets_task
@@ -23,7 +23,7 @@ class SecretsTaskTests(unittest.TestCase):
             docker=DockerCollect(compose=[compose]),
             secrets=SecretCollect(
                 files=[SecretFileMatch(path="secret.key"), SecretFileMatch(path="empty.key")],
-                content=[SecretsMatch(path="secret.key", matches=[SecretMatch(line=1)])],
+                content=[SecretsContentMatch(path="secret.key", matches=[SecretContentMatch(line=1)])],
             ),
         )
         settings = SecretsTaskEnvironment(

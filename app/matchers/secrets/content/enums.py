@@ -1,9 +1,9 @@
 from enum import StrEnum
 
-__all__ = ["SecretType"]
+__all__ = ["SecretContentType"]
 
 
-class SecretType(StrEnum):
+class SecretContentType(StrEnum):
     # General patterns
     PRIVATE_KEY = "Private Key"
     SECRET_KEYWORD = "Secret Keyword"

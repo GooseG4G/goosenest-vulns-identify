@@ -9,7 +9,7 @@ from matchers.docker.image.models import DockerImageMatch
 from matchers.requirements.models import RequirementsMatch
 from matchers.nginx.models import NginxMatch
 from matchers.environment.models import EnvironmentMatch
-from matchers.secrets.content.models import SecretsMatch
+from matchers.secrets.content.models import SecretsContentMatch
 from matchers.secrets.files.models import SecretFileMatch
 
 __all__ = ["DockerCollect", "SecretCollect", "CollectResult"]
@@ -33,7 +33,7 @@ class DockerCollect(BaseModel):
 
 
 class SecretCollect(BaseModel):
-    content: List[SecretsMatch] = Field(
+    content: List[SecretsContentMatch] = Field(
         default_factory=list,
         description="Secret content scan results",
     )
