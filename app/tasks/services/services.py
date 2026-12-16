@@ -1,4 +1,5 @@
 from collections import defaultdict
+
 from pathlib import Path
 from typing import DefaultDict, Dict, Iterator, List, Optional, Set
 
@@ -13,9 +14,10 @@ from .settings import ServiceTaskSettings
 from ..matches.models import MatchesTaskResult
 from ..secrets.models import SecretsTaskResult
 
-from integrations.docker.compose.models import DockerComposePort, DockerComposeVolume
-from matchers.docker.compose.models import DockerComposeMatch, DockerComposeService
 from matchers.docker.enums import DockerVolumeType
+from matchers.docker.compose.models import DockerComposeMatch, DockerComposeService
+
+from integrations.docker.compose.models import DockerComposePort, DockerComposeVolume
 
 __all__ = ["services_task"]
 
