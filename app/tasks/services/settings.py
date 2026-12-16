@@ -1,10 +1,9 @@
-from typing import Any, Dict, List
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from typing import Any, List
+from pydantic import BaseModel, Field, model_validator
 
 __all__ = [
     "ServiceTaskSecrets",
     "ServiceTaskSettings",
-    "ServicesTaskSettings",
 ]
 
 
@@ -38,12 +37,3 @@ class ServiceTaskSettings(BaseModel):
             return {}
 
         return value
-
-
-class ServicesTaskSettings(BaseModel):
-    model_config = ConfigDict(extra="allow")
-
-    __pydantic_extra__: Dict[str, ServiceTaskSettings] = Field(
-        init=False,
-        description="Settings keyed by Compose service name",
-    )

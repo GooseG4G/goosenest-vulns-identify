@@ -64,7 +64,7 @@ class SettingsPipelineTests(unittest.TestCase):
             self.assertEqual([item.path.name for item in collected.environment], [".env"])
             self.assertEqual([item.path.name for item in collected.secrets.files], ["secret.key"])
             self.assertIn("secret.key", [item.path.name for item in collected.secrets.content])
-            self.assertEqual(settings.tasks.services.model_extra["web"].ports, [80])
+            self.assertEqual(settings.tasks.services["web"].ports, [80])
 
 
 if __name__ == "__main__":

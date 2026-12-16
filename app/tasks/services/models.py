@@ -9,8 +9,8 @@ __all__ = [
     "ServiceTaskSecrets",
     "ServiceTaskAccess",
     "ServiceTaskPermissions",
+    "ServiceTaskCompose",
     "ServiceTaskResult",
-    "ServicesTaskResult",
 ]
 
 
@@ -45,10 +45,10 @@ class ServiceTaskSecrets(BaseModel):
     )
 
 
-class ServiceTaskResult(BaseModel):
-    name: str = Field(
-        ...,
-        description="Compose service name",
+class ServiceTaskCompose(BaseModel):
+    path: Optional[Path] = Field(
+        default=None,
+        description="Path to the Compose file",
     )
 
     ports: List[DockerComposePort] = Field(
@@ -62,13 +62,13 @@ class ServiceTaskResult(BaseModel):
     )
 
 
-class ServicesTaskResult(BaseModel):
-    path: Optional[Path] = Field(
-        default=None,
-        description="Path to the Compose file",
+class ServiceTaskResult(BaseModel):
+    name: str = Field(
+        ...,
+        description="Compose service name",
     )
 
-    services: List[ServiceTaskResult] = Field(
+    compose: List[ServiceTaskCompose] = Field(
         default_factory=list,
-        description="Service configuration findings",
+        description="Service findings by Compose file",
     )

@@ -12,7 +12,7 @@ from ..vulns.models import VulnPackage, VulnResult
 from ..models import IssueResult
 from ..versions.models import VersionIssue
 from ..nginx.models import NginxIssue
-from ..services.models import ServicesTaskResult
+from ..services.models import ServiceTaskResult
 
 __all__ = ["report_task"]
 
@@ -121,7 +121,7 @@ def report_task(
     vulns: List[VulnResult],
     *,
     issues: Optional[List[IssueResult]] = None,
-    services: Optional[List[ServicesTaskResult]] = None,
+    services: Optional[List[ServiceTaskResult]] = None,
 ) -> str:
     lines: List[str] = ["# Уязвимости"]
 
@@ -167,23 +167,22 @@ def report_task(
         if not issues:
             lines.extend(["", "# Недостатки конфигурации"])
 
-        for compose in services:
-            location = escape(compose.path.as_posix()) if compose.path else "Unknown"
-
-            for service in compose.services:
+        for service in services:
+            for compose in service.compose:
+                location = escape(compose.path.as_posix()) if compose.path else "Unknown"
                 source = f"{location} ({escape(service.name)})"
 
-                for port in service.ports:
+                for port in compose.ports:
                     protocol = port.protocol.value if port.protocol else "tcp"
                     lines.append(f"- **published_port**: {port.published}:{port.target}/{escape(protocol)} ({source})")
 
-                for variable in sorted(service.secrets.access.environment):
+                for variable in sorted(compose.secrets.access.environment):
                     lines.append(f"- **secret_environment**: {escape(variable)} ({source})")
 
-                for path in sorted(service.secrets.access.mounts):
+                for path in sorted(compose.secrets.access.mounts):
                     lines.append(f"- **secret_mount**: {escape(path.as_posix())} ({source})")
 
-                for path in sorted(service.secrets.permissions.mounts):
+                for path in sorted(compose.secrets.permissions.mounts):
                     lines.append(f"- **secret_mount_writable**: {escape(path.as_posix())} ({source})")
 
     return "\n".join(lines)

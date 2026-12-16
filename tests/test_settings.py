@@ -40,8 +40,8 @@ class IssuesEnvironmentSettingsTests(unittest.TestCase):
         })
 
         self.assertEqual(settings.project.branch, "main")
-        self.assertEqual(settings.tasks.services.model_extra["web"].secrets.mounts, ["secrets/db_password"])
-        self.assertEqual(settings.tasks.services.model_extra["db"].secrets.mounts, ["secrets/db_password"])
+        self.assertEqual(settings.tasks.services["web"].secrets.mounts, ["secrets/db_password"])
+        self.assertEqual(settings.tasks.services["db"].secrets.mounts, ["secrets/db_password"])
 
     def test_empty_service_settings(self):
         settings = Settings.model_validate({
@@ -49,7 +49,7 @@ class IssuesEnvironmentSettingsTests(unittest.TestCase):
             "tasks": {"services": {"db": None}},
         })
 
-        service = settings.tasks.services.model_extra["db"]
+        service = settings.tasks.services["db"]
         self.assertEqual(service.ports, [])
         self.assertEqual(service.secrets.environment, [])
         self.assertEqual(service.secrets.mounts, [])
@@ -86,8 +86,8 @@ class IssuesEnvironmentSettingsTests(unittest.TestCase):
                 settings = get_app_settings()
 
             self.assertEqual(settings.project.root, Path("example"))
-            self.assertEqual(settings.tasks.services.model_extra["web"].ports, [80, 443])
-            self.assertEqual(settings.tasks.services.model_extra["web"].secrets.environment, ["DB_PASSWORD"])
+            self.assertEqual(settings.tasks.services["web"].ports, [80, 443])
+            self.assertEqual(settings.tasks.services["web"].secrets.environment, ["DB_PASSWORD"])
             self.assertEqual(settings.tasks.secrets.environment.match, ["*PASSWORD*"])
             self.assertEqual(settings.tasks.secrets.environment.ignore, ["*PASSWORD_FILE*"])
 

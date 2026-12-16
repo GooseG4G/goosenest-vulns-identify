@@ -10,7 +10,10 @@ from tasks.matches.models import MatchesTaskResult, DockerCollect
 from tasks.report import report_task
 from tasks.secrets.models import SecretsTaskResult
 from tasks.services import services_task
-from tasks.services.settings import ServicesTaskSettings
+from pydantic import TypeAdapter
+from tasks.services.settings import ServiceTaskSettings
+
+service_settings_adapter = TypeAdapter(dict[str, ServiceTaskSettings])
 
 
 class ServicesTaskTests(unittest.TestCase):
@@ -21,9 +24,9 @@ class ServicesTaskTests(unittest.TestCase):
         ]}}})
         collected = MatchesTaskResult(project=root, docker=DockerCollect(compose=[compose]))
 
-        result = services_task(collected, SecretsTaskResult(), ServicesTaskSettings.model_validate({"web": None}))
+        result = services_task(collected, SecretsTaskResult(), service_settings_adapter.validate_python({"web": None}))
 
-        self.assertEqual(result[0].services[0].ports[0].published, "0")
+        self.assertEqual(result[0].compose[0].ports[0].published, "0")
 
     def test_single_published_port(self):
         root = Path(".").resolve()
@@ -32,9 +35,9 @@ class ServicesTaskTests(unittest.TestCase):
         ]}}})
         collected = MatchesTaskResult(project=root, docker=DockerCollect(compose=[compose]))
 
-        result = services_task(collected, SecretsTaskResult(), ServicesTaskSettings.model_validate({"web": None}))
+        result = services_task(collected, SecretsTaskResult(), service_settings_adapter.validate_python({"web": None}))
 
-        self.assertEqual(result[0].services[0].ports[0].published, "8080")
+        self.assertEqual(result[0].compose[0].ports[0].published, "8080")
 
     def test_service_ports_and_secret_access(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -57,14 +60,14 @@ class ServicesTaskTests(unittest.TestCase):
                 environment={"DB_PASSWORD", "API_TOKEN"},
                 files={secret},
             )
-            settings = ServicesTaskSettings.model_validate({"web": {
+            settings = service_settings_adapter.validate_python({"web": {
                 "ports": [80],
                 "secrets": {"environment": ["DB_PASSWORD"], "mounts": ["secrets/db_password"]},
             }})
 
             result = services_task(collected, secrets, settings)
 
-            service = result[0].services[0]
+            service = result[0].compose[0]
             self.assertEqual([port.published for port in service.ports], ["81"])
             self.assertEqual(service.secrets.access.environment, {"API_TOKEN"})
             self.assertEqual(service.secrets.permissions.mounts, {secret})
@@ -82,10 +85,10 @@ class ServicesTaskTests(unittest.TestCase):
         }]}}})
         collected = MatchesTaskResult(project=root, docker=DockerCollect(compose=[compose]))
 
-        result = services_task(collected, SecretsTaskResult(files={secret}), ServicesTaskSettings.model_validate({"web": None}))
+        result = services_task(collected, SecretsTaskResult(files={secret}), service_settings_adapter.validate_python({"web": None}))
 
-        self.assertEqual(result[0].services[0].secrets.access.mounts, {secret})
-        self.assertEqual(result[0].services[0].secrets.permissions.mounts, set())
+        self.assertEqual(result[0].compose[0].secrets.access.mounts, {secret})
+        self.assertEqual(result[0].compose[0].secrets.permissions.mounts, set())
 
     def test_unallowed_writable_secret_reports_both_findings(self):
         root = Path(".").resolve()
@@ -95,9 +98,9 @@ class ServicesTaskTests(unittest.TestCase):
         }]}}})
         collected = MatchesTaskResult(project=root, docker=DockerCollect(compose=[compose]))
 
-        result = services_task(collected, SecretsTaskResult(files={secret}), ServicesTaskSettings.model_validate({"web": None}))
+        result = services_task(collected, SecretsTaskResult(files={secret}), service_settings_adapter.validate_python({"web": None}))
 
-        service = result[0].services[0]
+        service = result[0].compose[0]
         self.assertEqual(service.secrets.access.mounts, {secret})
         self.assertEqual(service.secrets.permissions.mounts, {secret})
 
@@ -112,11 +115,11 @@ class ServicesTaskTests(unittest.TestCase):
             "type": "bind", "source": str(secret), "target": "/secret", "read_only": True,
         }]}}})
         collected = MatchesTaskResult(project=root, docker=DockerCollect(compose=[compose]))
-        settings = ServicesTaskSettings.model_validate({"web": {"secrets": {"mounts": ["secret.key"]}}})
+        settings = service_settings_adapter.validate_python({"web": {"secrets": {"mounts": ["secret.key"]}}})
 
         result = services_task(collected, SecretsTaskResult(files={secret}), settings)
 
-        service = result[0].services[0]
+        service = result[0].compose[0]
         self.assertEqual(service.secrets.access.mounts, set())
         self.assertEqual(service.secrets.permissions.mounts, set())
 
@@ -125,11 +128,30 @@ class ServicesTaskTests(unittest.TestCase):
             {"target": 80, "published": "8080"},
         ]}}})
         collected = MatchesTaskResult(project=Path("."), docker=DockerCollect(compose=[compose]))
-        settings = ServicesTaskSettings.model_validate({"db": None})
+        settings = service_settings_adapter.validate_python({"db": None})
 
         result = services_task(collected, SecretsTaskResult(), settings)
 
-        self.assertEqual(result[0].services, [])
+        self.assertEqual(result, [])
+
+    def test_configured_service_collects_each_compose(self):
+        compose_files = [
+            DockerComposeMatch(path="first.yml", config={"services": {
+                "web": {"ports": [{"target": 80, "published": "8080"}]},
+                "other": {"ports": [{"target": 80, "published": "9999"}]},
+            }}),
+            DockerComposeMatch(path="second.yml", config={"services": {
+                "web": {"ports": [{"target": 80, "published": "8081"}]},
+            }}),
+        ]
+        collected = MatchesTaskResult(project=Path("."), docker=DockerCollect(compose=compose_files))
+        settings = service_settings_adapter.validate_python({"web": None, "missing": None})
+
+        results = services_task(collected, SecretsTaskResult(), settings)
+
+        self.assertEqual([result.name for result in results], ["web"])
+        self.assertEqual([item.path for item in results[0].compose], [Path("first.yml"), Path("second.yml")])
+        self.assertEqual([item.ports[0].published for item in results[0].compose], ["8080", "8081"])
 
 
 if __name__ == "__main__":

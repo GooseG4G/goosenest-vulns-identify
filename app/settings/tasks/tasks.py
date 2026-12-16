@@ -2,7 +2,7 @@ from typing import Dict
 from pydantic import BaseModel, ConfigDict, Field
 
 from tasks.secrets.settings import SecretsTaskSettings
-from tasks.services.settings import ServicesTaskSettings
+from tasks.services.settings import ServiceTaskSettings
 
 __all__ = ["TasksSettings"]
 
@@ -15,7 +15,7 @@ class TasksSettings(BaseModel):
         description="Secret detection settings",
     )
 
-    services: ServicesTaskSettings = Field(
-        default_factory=ServicesTaskSettings,
+    services: Dict[str, ServiceTaskSettings] = Field(
+        default_factory=dict,
         description="Allowed access by Compose service",
     )
