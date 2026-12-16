@@ -1,18 +1,18 @@
 from pydantic import BaseModel, Field
 
-from matchers.secrets.content.settings import SecretContentSettings
-from matchers.secrets.files.settings import SecretFileSettings
+from matchers.secrets.content.settings import SecretContentMatcherSettings
+from matchers.secrets.files.settings import SecretFileMatcherSettings
 
 __all__ = ["SecretsSettings"]
 
 
 class SecretsSettings(BaseModel):
-    content: SecretContentSettings = Field(
-        default_factory=SecretContentSettings,
+    content: SecretContentMatcherSettings = Field(
+        default_factory=SecretContentMatcherSettings,
         description="Secret content matching settings",
     )
 
-    files: SecretFileSettings = Field(
-        default_factory=SecretFileSettings,
+    files: SecretFileMatcherSettings = Field(
+        default_factory=SecretFileMatcherSettings,
         description="Secret file matching settings",
     )

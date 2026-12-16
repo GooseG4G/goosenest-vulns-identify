@@ -1,18 +1,18 @@
 from pydantic import BaseModel, Field
 
-from matchers.docker.compose.settings import DockerComposeSettings
-from matchers.docker.dockerfile.settings import DockerfileSettings
+from matchers.docker.compose.settings import DockerComposeMatcherSettings
+from matchers.docker.dockerfile.settings import DockerfileMatcherSettings
 
 __all__ = ["DockerMatchersSettings"]
 
 
 class DockerMatchersSettings(BaseModel):
-    dockerfile: DockerfileSettings = Field(
-        default_factory=DockerfileSettings,
+    dockerfile: DockerfileMatcherSettings = Field(
+        default_factory=DockerfileMatcherSettings,
         description="Dockerfile matching settings",
     )
 
-    compose: DockerComposeSettings = Field(
-        default_factory=DockerComposeSettings,
+    compose: DockerComposeMatcherSettings = Field(
+        default_factory=DockerComposeMatcherSettings,
         description="Docker Compose matching settings",
     )

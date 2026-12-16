@@ -10,7 +10,7 @@ from .models import (
 )
 
 from .settings import (
-    RequirementsSettings,
+    RequirementsMatcherSettings,
 )
 
 from ..models import MatchError
@@ -23,12 +23,12 @@ __all__ = ["RequirementsMatcher", "get_requirements_matcher"]
 class RequirementsMatcher(Matcher):
     def __init__(
         self,
-        settings: RequirementsSettings,
+        settings: RequirementsMatcherSettings,
     ) -> None:
         self._settings = settings
 
     @property
-    def settings(self) -> RequirementsSettings:
+    def settings(self) -> RequirementsMatcherSettings:
         return self._settings
 
     def _parse_version(self, requirement: Requirement) -> Optional[str]:
@@ -157,14 +157,14 @@ class RequirementsMatcher(Matcher):
 
 
 def get_requirements_matcher(
-    settings: Optional[RequirementsSettings] = None,
+    settings: Optional[RequirementsMatcherSettings] = None,
     *,
     match: Optional[List[str]] = None,
     ignore: Optional[List[str]] = None,
 ) -> RequirementsMatcher:
     settings = (
         settings if settings is not None
-        else RequirementsSettings()
+        else RequirementsMatcherSettings()
     )
 
     overrides = {
@@ -178,7 +178,7 @@ def get_requirements_matcher(
     }
 
     if overrides:
-        settings = RequirementsSettings.model_validate({
+        settings = RequirementsMatcherSettings.model_validate({
             **settings.model_dump(),
             **overrides,
         })

@@ -11,7 +11,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "app"))
 
 from matchers.requirements.requirements import RequirementsMatcher
 from matchers.requirements.requirements import get_requirements_matcher
-from matchers.requirements.settings import RequirementsSettings
+from matchers.requirements.settings import RequirementsMatcherSettings
 
 
 class RequirementsMatcherTests(unittest.TestCase):
@@ -19,7 +19,7 @@ class RequirementsMatcherTests(unittest.TestCase):
         self.temp = TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
         self.root = Path(self.temp.name)
-        self.matcher = RequirementsMatcher(RequirementsSettings(
+        self.matcher = RequirementsMatcher(RequirementsMatcherSettings(
             match=["requirements.txt"],
         ))
 
@@ -126,7 +126,7 @@ class RequirementsMatcherTests(unittest.TestCase):
         self.assertEqual(original.match[0], "requirements.txt")
 
     def test_settings_defaults(self):
-        self.assertEqual(RequirementsSettings().match, ["requirements.txt"])
+        self.assertEqual(RequirementsMatcherSettings().match, ["requirements.txt"])
 
     def test_multiple_projects_same_matcher(self):
         self.write("a==1")

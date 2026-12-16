@@ -4,10 +4,10 @@ from pydantic import ConfigDict, Field
 
 from ...settings import MatcherSettings
 
-__all__ = ["SecretContentSettings"]
+__all__ = ["SecretContentMatcherSettings"]
 
 
-class SecretContentSettings(MatcherSettings):
+class SecretContentMatcherSettings(MatcherSettings):
     model_config = ConfigDict(
         extra="ignore",
         frozen=True,

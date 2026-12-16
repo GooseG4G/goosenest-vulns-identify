@@ -3,9 +3,9 @@ from pydantic import BaseModel, Field
 from .secrets import SecretsSettings
 from .docker import DockerMatchersSettings
 
-from matchers.nginx.settings import NginxSettings
-from matchers.environment.settings import EnvironmentSettings
-from matchers.requirements.settings import RequirementsSettings
+from matchers.nginx.settings import NginxMatcherSettings
+from matchers.environment.settings import EnvironmentMatcherSettings
+from matchers.requirements.settings import RequirementsMatcherSettings
 
 __all__ = [
     "MatchersSettings",
@@ -18,18 +18,18 @@ class MatchersSettings(BaseModel):
         description="Docker file matching settings",
     )
 
-    requirements: RequirementsSettings = Field(
-        default_factory=RequirementsSettings,
+    requirements: RequirementsMatcherSettings = Field(
+        default_factory=RequirementsMatcherSettings,
         description="Requirements file matching settings",
     )
 
-    environment: EnvironmentSettings = Field(
-        default_factory=EnvironmentSettings,
+    environment: EnvironmentMatcherSettings = Field(
+        default_factory=EnvironmentMatcherSettings,
         description="Environment file matching settings",
     )
 
-    nginx: NginxSettings = Field(
-        default_factory=NginxSettings,
+    nginx: NginxMatcherSettings = Field(
+        default_factory=NginxMatcherSettings,
         description="Nginx file matching settings",
     )
 

@@ -6,7 +6,7 @@ import crossplane
 from .crossplane.enums import CrossplaneStatus
 from .crossplane.models import CrossplaneResult
 from .models import NginxMatch
-from .settings import NginxSettings
+from .settings import NginxMatcherSettings
 
 from ..models import MatchError
 from .. import Matcher
@@ -15,11 +15,11 @@ __all__ = ["NginxMatcher", "get_nginx_matcher"]
 
 
 class NginxMatcher(Matcher):
-    def __init__(self, settings: NginxSettings) -> None:
+    def __init__(self, settings: NginxMatcherSettings) -> None:
         self._settings = settings
 
     @property
-    def settings(self) -> NginxSettings:
+    def settings(self) -> NginxMatcherSettings:
         return self._settings
 
     def _parse_file(self, filepath: Path) -> NginxMatch:
@@ -96,14 +96,14 @@ class NginxMatcher(Matcher):
 
 
 def get_nginx_matcher(
-    settings: Optional[NginxSettings] = None,
+    settings: Optional[NginxMatcherSettings] = None,
     *,
     match: Optional[List[str]] = None,
     ignore: Optional[List[str]] = None,
 ) -> NginxMatcher:
     settings = (
         settings if settings is not None
-        else NginxSettings()
+        else NginxMatcherSettings()
     )
 
     overrides = {
@@ -117,7 +117,7 @@ def get_nginx_matcher(
     }
 
     if overrides:
-        settings = NginxSettings.model_validate({
+        settings = NginxMatcherSettings.model_validate({
             **settings.model_dump(),
             **overrides,
         })

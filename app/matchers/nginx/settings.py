@@ -5,10 +5,10 @@ from pydantic import ConfigDict, Field
 
 from ..settings import MatcherSettings
 
-__all__ = ["NginxSettings"]
+__all__ = ["NginxMatcherSettings"]
 
 
-class NginxSettings(MatcherSettings):
+class NginxMatcherSettings(MatcherSettings):
     model_config = ConfigDict(
         extra="ignore",
         frozen=True,

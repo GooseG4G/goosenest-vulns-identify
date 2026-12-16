@@ -7,7 +7,7 @@ from tempfile import TemporaryDirectory
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "app"))
 
 from matchers.docker.dockerfile.dockerfile import get_dockerfile_matcher
-from matchers.docker.dockerfile.settings import DockerfileSettings
+from matchers.docker.dockerfile.settings import DockerfileMatcherSettings
 
 
 class DockerfileMatcherTests(unittest.TestCase):
@@ -15,7 +15,7 @@ class DockerfileMatcherTests(unittest.TestCase):
         temporary = TemporaryDirectory()
         self.addCleanup(temporary.cleanup)
         self.root = Path(temporary.name)
-        self.matcher = get_dockerfile_matcher(DockerfileSettings())
+        self.matcher = get_dockerfile_matcher(DockerfileMatcherSettings())
 
     def scan(self, source):
         (self.root / "Dockerfile").write_text(source, encoding="utf-8")
@@ -263,7 +263,7 @@ class DockerfileMatcherTests(unittest.TestCase):
 
     def test_custom_path_pattern_and_file_error(self):
         scanner = get_dockerfile_matcher(
-            DockerfileSettings(),
+            DockerfileMatcherSettings(),
             match=["custom"],
         )
         (self.root / "custom").write_bytes(bytes([255]))

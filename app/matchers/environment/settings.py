@@ -5,10 +5,10 @@ from pydantic import ConfigDict, Field
 
 from ..settings import MatcherSettings
 
-__all__ = ["EnvironmentSettings"]
+__all__ = ["EnvironmentMatcherSettings"]
 
 
-class EnvironmentSettings(MatcherSettings):
+class EnvironmentMatcherSettings(MatcherSettings):
     model_config = ConfigDict(
         extra="ignore",
         frozen=True,

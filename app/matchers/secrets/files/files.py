@@ -2,7 +2,7 @@ from pathlib import Path
 from typing import List, Optional
 
 from .models import SecretFileMatch
-from .settings import SecretFileSettings
+from .settings import SecretFileMatcherSettings
 
 from ... import Matcher
 
@@ -10,11 +10,11 @@ __all__ = ["SecretFileMatcher", "get_secret_file_matcher"]
 
 
 class SecretFileMatcher(Matcher):
-    def __init__(self, settings: SecretFileSettings) -> None:
+    def __init__(self, settings: SecretFileMatcherSettings) -> None:
         self._settings = settings
 
     @property
-    def settings(self) -> SecretFileSettings:
+    def settings(self) -> SecretFileMatcherSettings:
         return self._settings
 
     def exec(
@@ -51,14 +51,14 @@ class SecretFileMatcher(Matcher):
 
 
 def get_secret_file_matcher(
-    settings: Optional[SecretFileSettings] = None,
+    settings: Optional[SecretFileMatcherSettings] = None,
     *,
     match: Optional[List[str]] = None,
     ignore: Optional[List[str]] = None,
 ) -> SecretFileMatcher:
     settings = (
         settings if settings is not None
-        else SecretFileSettings()
+        else SecretFileMatcherSettings()
     )
 
     overrides = {
@@ -72,7 +72,7 @@ def get_secret_file_matcher(
     }
 
     if overrides:
-        settings = SecretFileSettings.model_validate({
+        settings = SecretFileMatcherSettings.model_validate({
             **settings.model_dump(),
             **overrides,
         })

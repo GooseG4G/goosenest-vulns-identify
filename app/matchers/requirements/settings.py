@@ -6,11 +6,11 @@ from pydantic import ConfigDict, Field
 from ..settings import MatcherSettings
 
 __all__ = [
-    "RequirementsSettings",
+    "RequirementsMatcherSettings",
 ]
 
 
-class RequirementsSettings(MatcherSettings):
+class RequirementsMatcherSettings(MatcherSettings):
     model_config = ConfigDict(
         extra="ignore",
         frozen=True,

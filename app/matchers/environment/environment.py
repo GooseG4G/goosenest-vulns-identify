@@ -9,7 +9,7 @@ from .models import (
     EnvironmentVariable,
 )
 
-from .settings import EnvironmentSettings
+from .settings import EnvironmentMatcherSettings
 from .. import Matcher
 
 __all__ = ["EnvironmentMatcher", "get_environment_matcher"]
@@ -18,12 +18,12 @@ __all__ = ["EnvironmentMatcher", "get_environment_matcher"]
 class EnvironmentMatcher(Matcher):
     def __init__(
         self,
-        settings: EnvironmentSettings,
+        settings: EnvironmentMatcherSettings,
     ) -> None:
         self._settings = settings
 
     @property
-    def settings(self) -> EnvironmentSettings:
+    def settings(self) -> EnvironmentMatcherSettings:
         return self._settings
 
     def _parse_file(self, filepath: Path) -> EnvironmentMatch:
@@ -94,14 +94,14 @@ class EnvironmentMatcher(Matcher):
 
 
 def get_environment_matcher(
-    settings: Optional[EnvironmentSettings] = None,
+    settings: Optional[EnvironmentMatcherSettings] = None,
     *,
     match: Optional[List[str]] = None,
     ignore: Optional[List[str]] = None,
 ) -> EnvironmentMatcher:
     settings = (
         settings if settings is not None
-        else EnvironmentSettings()
+        else EnvironmentMatcherSettings()
     )
 
     overrides = {
@@ -115,7 +115,7 @@ def get_environment_matcher(
     }
 
     if overrides:
-        settings = EnvironmentSettings.model_validate({
+        settings = EnvironmentMatcherSettings.model_validate({
             **settings.model_dump(),
             **overrides,
         })

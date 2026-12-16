@@ -16,7 +16,7 @@ from .models import (
 )
 
 from .enums import DockerInstruction
-from .settings import DockerfileSettings
+from .settings import DockerfileMatcherSettings
 
 from ..models import MatchError
 
@@ -73,13 +73,13 @@ class DockerfileMatcher(Matcher):
 
     def __init__(
         self,
-        settings: DockerfileSettings,
+        settings: DockerfileMatcherSettings,
     ) -> None:
         self._settings = settings
         self._shell_parser = Parser(self._shell_language)
 
     @property
-    def settings(self) -> DockerfileSettings:
+    def settings(self) -> DockerfileMatcherSettings:
         return self._settings
 
     def _parse_docker_stage(
@@ -556,14 +556,14 @@ class DockerfileMatcher(Matcher):
 
 
 def get_dockerfile_matcher(
-    settings: Optional[DockerfileSettings] = None,
+    settings: Optional[DockerfileMatcherSettings] = None,
     *,
     match: Optional[List[str]] = None,
     ignore: Optional[List[str]] = None,
 ) -> DockerfileMatcher:
     settings = (
         settings if settings is not None
-        else DockerfileSettings()
+        else DockerfileMatcherSettings()
     )
 
     overrides = {
@@ -577,7 +577,7 @@ def get_dockerfile_matcher(
     }
 
     if overrides:
-        settings = DockerfileSettings.model_validate({
+        settings = DockerfileMatcherSettings.model_validate({
             **settings.model_dump(),
             **overrides,
         })

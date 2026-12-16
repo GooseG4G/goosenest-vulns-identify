@@ -5,11 +5,11 @@ from pydantic import ConfigDict, Field
 from ...settings import MatcherSettings
 
 __all__ = [
-    "DockerfileSettings",
+    "DockerfileMatcherSettings",
 ]
 
 
-class DockerfileSettings(MatcherSettings):
+class DockerfileMatcherSettings(MatcherSettings):
     model_config = ConfigDict(
         extra="ignore",
         frozen=True,

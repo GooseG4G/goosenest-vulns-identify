@@ -11,7 +11,7 @@ from .models import (
     DockerComposeMatch,
 )
 
-from .settings import DockerComposeSettings
+from .settings import DockerComposeMatcherSettings
 from ..models import MatchError
 
 from integrations.docker.compose import get_docker_compose
@@ -23,13 +23,13 @@ class DockerComposeMatcher(Matcher):
     def __init__(
         self,
         docker_binary: str,
-        settings: DockerComposeSettings,
+        settings: DockerComposeMatcherSettings,
     ) -> None:
         self._docker_compose = get_docker_compose(binary=docker_binary)
         self._settings = settings
 
     @property
-    def settings(self) -> DockerComposeSettings:
+    def settings(self) -> DockerComposeMatcherSettings:
         return self._settings
 
     def _parse_file(self, filepath: Path) -> DockerComposeMatch:
@@ -92,14 +92,14 @@ class DockerComposeMatcher(Matcher):
 
 def get_docker_compose_matcher(
     docker_binary: str = "docker",
-    settings: Optional[DockerComposeSettings] = None,
+    settings: Optional[DockerComposeMatcherSettings] = None,
     *,
     match: Optional[List[str]] = None,
     ignore: Optional[List[str]] = None,
 ) -> DockerComposeMatcher:
     settings = (
         settings if settings is not None
-        else DockerComposeSettings()
+        else DockerComposeMatcherSettings()
     )
 
     overrides = {
@@ -113,7 +113,7 @@ def get_docker_compose_matcher(
     }
 
     if overrides:
-        settings = DockerComposeSettings.model_validate({
+        settings = DockerComposeMatcherSettings.model_validate({
             **settings.model_dump(),
             **overrides,
         })

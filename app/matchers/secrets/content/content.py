@@ -6,7 +6,7 @@ from detect_secrets.settings import default_settings
 
 from .enums import SecretType
 from .models import SecretMatch, SecretsMatch
-from .settings import SecretContentSettings
+from .settings import SecretContentMatcherSettings
 
 from ...models import MatchError
 from ... import Matcher
@@ -18,11 +18,11 @@ __all__ = [
 
 
 class SecretContentMatcher(Matcher):
-    def __init__(self, settings: SecretContentSettings) -> None:
+    def __init__(self, settings: SecretContentMatcherSettings) -> None:
         self._settings = settings
 
     @property
-    def settings(self) -> SecretContentSettings:
+    def settings(self) -> SecretContentMatcherSettings:
         return self._settings
 
     def _parse_secrets(self, filepath: Path) -> Optional[SecretsMatch]:
@@ -112,14 +112,14 @@ class SecretContentMatcher(Matcher):
 
 
 def get_secret_content_matcher(
-    settings: Optional[SecretContentSettings] = None,
+    settings: Optional[SecretContentMatcherSettings] = None,
     *,
     match: Optional[List[str]] = None,
     ignore: Optional[List[str]] = None,
 ) -> SecretContentMatcher:
     settings = (
         settings if settings is not None
-        else SecretContentSettings()
+        else SecretContentMatcherSettings()
     )
 
     overrides = {
@@ -133,7 +133,7 @@ def get_secret_content_matcher(
     }
 
     if overrides:
-        settings = SecretContentSettings.model_validate({
+        settings = SecretContentMatcherSettings.model_validate({
             **settings.model_dump(),
             **overrides,
         })
