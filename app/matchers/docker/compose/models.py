@@ -1,13 +1,14 @@
-from pathlib import Path
+from pydantic import BaseModel, Field
 from typing import Dict, List, Optional
 
-from pydantic import BaseModel, ConfigDict, Field
-
-from ..enums import DockerPortProtocol, DockerVolumeType
 from ..models import DockerImage
-
 from ...files.models import FileMatch
-from ...models import MatchError, MatchResult
+
+from integrations.docker.compose.models import (
+    DockerComposeBuild,
+    DockerComposeVolume,
+    DockerComposePort,
+)
 
 __all__ = [
     "DockerComposeBuild",
@@ -19,76 +20,7 @@ __all__ = [
 ]
 
 
-class DockerComposeBuild(BaseModel):
-    model_config = ConfigDict(extra="ignore")
-
-    context: str = Field(
-        ...,
-        description="Build context returned by Compose; local path or remote URL",
-    )
-
-    dockerfile: Optional[str] = Field(
-        default=None,
-        description="Dockerfile path relative to the build context, when present",
-    )
-
-    dockerfile_inline: Optional[str] = Field(
-        default=None,
-        description="Inline Dockerfile content, when present",
-    )
-
-
-class DockerComposeVolume(BaseModel):
-    model_config = ConfigDict(extra="ignore")
-
-    type: DockerVolumeType = Field(
-        ...,
-        description="Normalized mount type",
-    )
-
-    source: Optional[str] = Field(
-        default=None,
-        description="Host path or named volume identifier",
-    )
-
-    target: str = Field(
-        ...,
-        description="Mount path inside the container",
-    )
-
-    read_only: bool = Field(
-        default=False,
-        description="Whether the mount is read-only",
-    )
-
-
-class DockerComposePort(BaseModel):
-    model_config = ConfigDict(extra="ignore")
-
-    target: int = Field(
-        ...,
-        description="Container port",
-    )
-
-    published: Optional[str] = Field(
-        default=None,
-        description="Published host port or range as returned by Compose",
-    )
-
-    host_ip: Optional[str] = Field(
-        default=None,
-        description="Host binding address",
-    )
-
-    protocol: Optional[DockerPortProtocol] = Field(
-        default=None,
-        description="Normalized protocol, including Compose defaults",
-    )
-
-
 class DockerComposeService(BaseModel):
-    model_config = ConfigDict(extra="ignore")
-
     image: Optional[DockerImage] = Field(
         default=None,
         description="Normalized image reference",
@@ -116,8 +48,6 @@ class DockerComposeService(BaseModel):
 
 
 class DockerComposeConfig(BaseModel):
-    model_config = ConfigDict(extra="ignore")
-
     services: Dict[str, DockerComposeService] = Field(
         default_factory=dict,
         description="Validated services keyed by name",
@@ -125,8 +55,6 @@ class DockerComposeConfig(BaseModel):
 
 
 class DockerComposeMatch(FileMatch):
-    model_config = ConfigDict(extra="ignore")
-
     config: Optional[DockerComposeConfig] = Field(
         default=None,
         description="Normalized configuration containing valid services",

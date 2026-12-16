@@ -1,6 +1,11 @@
 import unittest
-from app.matchers.docker.models import DockerImage
-from app.matchers.docker.compose.models import DockerComposeConfig
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "app"))
+
+from matchers.docker.models import DockerImage
+from matchers.docker.compose.models import DockerComposeConfig
 
 
 class DockerImageTests(unittest.TestCase):

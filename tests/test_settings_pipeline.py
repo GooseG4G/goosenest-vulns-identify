@@ -57,7 +57,7 @@ class SettingsPipelineTests(unittest.TestCase):
             with patch.dict("os.environ", {"SETTINGS_PATH": str(filepath)}, clear=True):
                 settings = get_app_settings()
 
-            with patch("matchers.docker.compose.compose.subprocess.run", return_value=compose) as run:
+            with patch("integrations.docker.compose.compose.subprocess.run", return_value=compose) as run:
                 collected = collect_task(settings.project, settings.matchers, settings.docker)
 
             ports = ports_task(collected.docker, settings.tasks.issues.ports)

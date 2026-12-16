@@ -1,4 +1,3 @@
-import subprocess
 from subprocess import SubprocessError
 
 from pathlib import Path
@@ -15,6 +14,8 @@ from .models import (
 from .settings import DockerComposeSettings
 from ..models import MatchError
 
+from integrations.docker.compose import get_docker_compose
+
 __all__ = ["DockerComposeMatcher", "get_docker_compose_matcher"]
 
 
@@ -24,7 +25,7 @@ class DockerComposeMatcher(Matcher):
         docker_binary: str,
         settings: DockerComposeSettings,
     ) -> None:
-        self._docker_binary = docker_binary
+        self._docker_compose = get_docker_compose(binary=docker_binary)
         self._settings = settings
 
     @property
@@ -32,37 +33,11 @@ class DockerComposeMatcher(Matcher):
         return self._settings
 
     def _parse_file(self, filepath: Path) -> DockerComposeMatch:
-        command = [
-            self._docker_binary,
-            "compose",
-            "--project-directory", str(filepath.parent),
-            "-f", str(filepath),
-            "config",
-            "--format", "json",
-        ]
-
-        process = subprocess.run(
-            command,
-            cwd=filepath.parent,
-            capture_output=True,
-            text=True,
-            encoding="utf-8",
-            errors="replace",
-            timeout=60,
-            check=False,
-        )
-
-        if process.returncode != 0:
-            error_message = (
-                f"Docker Compose config failed: "
-                f"{process.stderr.strip()}"
-            )
-
-            raise ValueError(error_message)
+        compose_config = self._docker_compose.config(filepath)
 
         config = (
             DockerComposeConfig
-            .model_validate_json(process.stdout)
+            .model_validate(compose_config.model_dump())
         )
 
         result =  DockerComposeMatch(
