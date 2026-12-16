@@ -1,7 +1,7 @@
 from httpx import AsyncClient
 
 from collections import defaultdict
-from typing import DefaultDict, Dict, List, Set, Tuple
+from typing import DefaultDict, Dict, Iterator, List, Set, Tuple
 
 from .sources.models import (
     DockerfileSource,
@@ -11,7 +11,10 @@ from .sources.models import (
 
 from .models import VulnPackage, VulnResult
 from .mappings import OSV_PACKAGE_ECOSYSTEM_BY_MANAGER
-from .types import VulnPackageByKey, VulnSourcesByPackage
+from .types import (
+    VulnPackageByKey, VulnSourcesByPackage,
+    RequirementPackageItem, DockerfilePackageItem, DockerImagePackageItem,
+)
 
 from ..matches.models import MatchesTaskResult, DockerCollect
 
@@ -37,30 +40,37 @@ from matchers.docker.dockerfile.models import DockerfileMatch
 __all__ = ["vulns_task"]
 
 
+def _iter_requirement_packages(requirements: List[RequirementsMatch]) -> Iterator[RequirementPackageItem]:
+    for requirement in requirements:
+        for package in requirement.packages:
+            yield package, requirement
+
+
 def _collect_requirement_packages(requirements: List[RequirementsMatch],) -> VulnPackageByKey:
     sources: VulnSourcesByPackage = defaultdict(list)
 
-    for requirement in requirements:
-        for package in requirement.packages:
-            if package.name is None:
-                continue
+    items = _iter_requirement_packages(requirements)
 
-            if package.version is None:
-                continue
+    for package, requirement in items:
+        if package.name is None:
+            continue
 
-            key = (
-                package.name,
-                package.version,
-                PackageManager.PIP,
-            )
+        if package.version is None:
+            continue
 
-            source = RequirementsSource(
-                reference=package.reference,
-                path=requirement.path,
-                line=package.line,
-            )
+        key = (
+            package.name,
+            package.version,
+            PackageManager.PIP,
+        )
 
-            sources[key].append(source)
+        source = RequirementsSource(
+            reference=package.reference,
+            path=requirement.path,
+            line=package.line,
+        )
+
+        sources[key].append(source)
 
     packages: VulnPackageByKey = {}
 
@@ -78,9 +88,7 @@ def _collect_requirement_packages(requirements: List[RequirementsMatch],) -> Vul
     return packages
 
 
-def _collect_dockerfile_packages(dockerfiles: List[DockerfileMatch],) -> VulnPackageByKey:
-    sources: VulnSourcesByPackage = defaultdict(list)
-
+def _iter_dockerfile_packages(dockerfiles: List[DockerfileMatch]) -> Iterator[DockerfilePackageItem]:
     for dockerfile in dockerfiles:
         for run in dockerfile.runs:
             metadata = [
@@ -90,26 +98,35 @@ def _collect_dockerfile_packages(dockerfiles: List[DockerfileMatch],) -> VulnPac
 
             for packages, manager in metadata:
                 for package in packages:
-                    if package.name is None:
-                        continue
+                    yield package, manager, run, dockerfile
 
-                    if package.version is None:
-                        continue
 
-                    key = (
-                        package.name,
-                        package.version,
-                        manager,
-                    )
+def _collect_dockerfile_packages(dockerfiles: List[DockerfileMatch],) -> VulnPackageByKey:
+    sources: VulnSourcesByPackage = defaultdict(list)
 
-                    source = DockerfileSource(
-                        reference=package.reference,
-                        path=dockerfile.path,
-                        line=run.line,
-                        manager=manager,
-                    )
+    items = _iter_dockerfile_packages(dockerfiles)
 
-                    sources[key].append(source)
+    for package, manager, run, dockerfile in items:
+        if package.name is None:
+            continue
+
+        if package.version is None:
+            continue
+
+        key = (
+            package.name,
+            package.version,
+            manager,
+        )
+
+        source = DockerfileSource(
+            reference=package.reference,
+            path=dockerfile.path,
+            line=run.line,
+            manager=manager,
+        )
+
+        sources[key].append(source)
 
     packages: VulnPackageByKey = {}
 
@@ -127,9 +144,7 @@ def _collect_dockerfile_packages(dockerfiles: List[DockerfileMatch],) -> VulnPac
     return packages
 
 
-def _collect_docker_image_packages(images: List[DockerImageMatch]) -> VulnPackageByKey:
-    sources: VulnSourcesByPackage = defaultdict(list)
-
+def _iter_docker_image_packages(images: List[DockerImageMatch]) -> Iterator[DockerImagePackageItem]:
     for image in images:
         metadata = [
             (image.apt.packages, PackageManager.APT),
@@ -138,24 +153,33 @@ def _collect_docker_image_packages(images: List[DockerImageMatch]) -> VulnPackag
 
         for packages, manager in metadata:
             for package in packages:
-                if package.name is None:
-                    continue
+                yield package, manager, image
 
-                if package.version is None:
-                    continue
 
-                key = (
-                    package.name,
-                    package.version,
-                    manager,
-                )
+def _collect_docker_image_packages(images: List[DockerImageMatch]) -> VulnPackageByKey:
+    sources: VulnSourcesByPackage = defaultdict(list)
 
-                source = DockerImageSource(
-                    reference=image.image.reference,
-                    manager=manager,
-                )
+    items = _iter_docker_image_packages(images)
 
-                sources[key].append(source)
+    for package, manager, image in items:
+        if package.name is None:
+            continue
+
+        if package.version is None:
+            continue
+
+        key = (
+            package.name,
+            package.version,
+            manager,
+        )
+
+        source = DockerImageSource(
+            reference=image.image.reference,
+            manager=manager,
+        )
+
+        sources[key].append(source)
 
     packages: VulnPackageByKey = {}
 
