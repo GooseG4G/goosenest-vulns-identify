@@ -1,6 +1,4 @@
-
 from typing import List
-
 from pydantic import ConfigDict, Field
 
 from ...settings import MatcherSettings

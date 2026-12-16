@@ -1,5 +1,5 @@
-from typing import List, Optional
 from pathlib import Path
+from typing import List, Optional
 
 from dotenv.parser import parse_stream
 
@@ -12,7 +12,10 @@ from .models import (
 from .settings import EnvironmentMatcherSettings
 from .. import Matcher
 
-__all__ = ["EnvironmentMatcher", "get_environment_matcher"]
+__all__ = [
+    "EnvironmentMatcher",
+    "get_environment_matcher",
+]
 
 
 class EnvironmentMatcher(Matcher):

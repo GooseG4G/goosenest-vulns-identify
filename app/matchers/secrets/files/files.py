@@ -6,8 +6,10 @@ from .settings import SecretFileMatcherSettings
 
 from ... import Matcher
 
-__all__ = ["SecretFileMatcher", "get_secret_file_matcher"]
-
+__all__ = [
+    "SecretFileMatcher",
+    "get_secret_file_matcher",
+]
 
 class SecretFileMatcher(Matcher):
     def __init__(self, settings: SecretFileMatcherSettings) -> None:

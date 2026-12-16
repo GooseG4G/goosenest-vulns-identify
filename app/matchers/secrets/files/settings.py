@@ -1,5 +1,4 @@
 from typing import List
-
 from pydantic import ConfigDict, Field
 
 from ...settings import MatcherSettings
@@ -16,19 +15,9 @@ class SecretFileMatcherSettings(MatcherSettings):
 
     match: List[str] = Field(
         default=[
-            "*.key",
-            "*.priv",
-            "*.pem",
-            "*.p12",
-            "*.pfx",
-            "*password*",
-            "*secret*",
-            "*token*",
-            "*credential*",
-            "id_rsa",
-            "id_ed25519",
-            "id_ecdsa",
-            "id_dsa",
+            "*.key", "*.priv", "*.pem", "*.p12", "*.pfx",
+            "*password*", "*secret*", "*token*", "*credential*",
+            "id_rsa", "id_ed25519", "id_ecdsa", "id_dsa",
         ],
         description="Git patterns for matching files",
     )
