@@ -2,7 +2,7 @@ import logging
 from pathlib import Path
 from typing import List
 
-from .models import CollectResult, DockerCollect, SecretCollect
+from .models import MatchesTaskResult, DockerCollect, SecretCollect
 
 from matchers.docker.settings import DockerSettings
 from matchers.docker.compose import get_docker_compose_matcher
@@ -18,7 +18,7 @@ from settings.matchers.docker import DockerMatchersSettings
 from settings.matchers.secrets import SecretsSettings
 from settings.project import ProjectSettings
 
-__all__ = ["collect_task"]
+__all__ = ["matches_task"]
 
 logger = logging.getLogger(__name__)
 
@@ -112,11 +112,11 @@ def _collect_secrets(
     return result
 
 
-def collect_task(
+def matches_task(
     project_settings: ProjectSettings,
     matcher_settings: MatchersSettings,
     docker_settings: DockerSettings,
-) -> CollectResult:
+) -> MatchesTaskResult:
     project_root = (
         project_settings.root
         .resolve()
@@ -164,7 +164,7 @@ def collect_task(
         ignore=ignore,
     )
 
-    result = CollectResult(
+    result = MatchesTaskResult(
         project=project_root,
         requirements=requirement_results,
         nginx=nginx_results,

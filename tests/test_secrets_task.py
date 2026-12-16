@@ -7,9 +7,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "app"))
 from matchers.docker.compose.models import DockerComposeMatch
 from matchers.secrets.content.models import SecretContentMatch, SecretsContentMatch
 from matchers.secrets.files.models import SecretFileMatch
-from tasks.collect.models import CollectResult, DockerCollect, SecretCollect
+from tasks.matches.models import MatchesTaskResult, DockerCollect, SecretCollect
 from tasks.secrets import secrets_task
-from tasks.secrets.settings import SecretsTaskEnvironment
+from tasks.secrets.settings import SecretsTaskSettingsEnvironment
 
 
 class SecretsTaskTests(unittest.TestCase):
@@ -18,7 +18,7 @@ class SecretsTaskTests(unittest.TestCase):
             "web": {"environment": {"DB_PASSWORD": "value", "PASSWORD_FILE": "file"}},
             "worker": {"environment": {"DB_PASSWORD": "value", "API_TOKEN": "value"}},
         }})
-        collected = CollectResult(
+        collected = MatchesTaskResult(
             project=Path("."),
             docker=DockerCollect(compose=[compose]),
             secrets=SecretCollect(
@@ -26,7 +26,7 @@ class SecretsTaskTests(unittest.TestCase):
                 content=[SecretsContentMatch(path="secret.key", matches=[SecretContentMatch(line=1)])],
             ),
         )
-        settings = SecretsTaskEnvironment(
+        settings = SecretsTaskSettingsEnvironment(
             match=["*PASSWORD*", "*TOKEN*"],
             ignore=["*PASSWORD_FILE*"],
         )

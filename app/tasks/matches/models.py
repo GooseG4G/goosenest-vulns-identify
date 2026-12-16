@@ -12,7 +12,7 @@ from matchers.environment.models import EnvironmentMatch
 from matchers.secrets.content.models import SecretsContentMatch
 from matchers.secrets.files.models import SecretFileMatch
 
-__all__ = ["DockerCollect", "SecretCollect", "CollectResult"]
+__all__ = ["DockerCollect", "SecretCollect", "MatchesTaskResult"]
 
 
 class DockerCollect(BaseModel):
@@ -44,7 +44,7 @@ class SecretCollect(BaseModel):
     )
 
 
-class CollectResult(BaseModel):
+class MatchesTaskResult(BaseModel):
     project: Path = Field(
         ...,
         description="Root directory of the scanned project",

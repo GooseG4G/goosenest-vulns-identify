@@ -3,11 +3,13 @@ import sys
 
 from loop import get_event_loop
 from settings.settings import get_app_settings
-from tasks.collect import collect_task
+from tasks.matches import matches_task
 from tasks.report import report_task
-from tasks.vulns.vulns import vulns_task
-from tasks.issues.ports import ports_task
-from tasks.issues.versions import versions_task
+from tasks.vulns import vulns_task
+from tasks.versions import versions_task
+from tasks.nginx import nginx_task
+from tasks.secrets import secrets_task
+from tasks.services import services_task
 
 logging.basicConfig(
     level=logging.INFO,
@@ -22,21 +24,28 @@ async def main() -> None:
 
     settings = get_app_settings()
 
-    collect_result = collect_task(
+    matches_result = matches_task(
         project_settings=settings.project,
         matcher_settings=settings.matchers,
         docker_settings=settings.docker,
     )
-    vuln_results = await vulns_task(collect_result)
-    version_results = versions_task(collect_result)
-    port_results = ports_task(
-        collect_result.docker,
-        settings=settings.tasks.issues.ports,
+    vuln_results = await vulns_task(matches_result)
+    version_results = versions_task(matches_result)
+    nginx_results = nginx_task(matches_result)
+    secrets_result = secrets_task(
+        matches_result,
+        settings.tasks.secrets.environment,
+    )
+    services_result = services_task(
+        matches_result,
+        secrets_result,
+        settings.tasks.services,
     )
 
     report = report_task(
         vuln_results,
-        issues=[*version_results, *port_results],
+        issues=[*version_results, *nginx_results],
+        services=services_result,
     )
 
     print(report)

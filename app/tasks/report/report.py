@@ -9,9 +9,10 @@ from ..vulns.sources.models import (
 
 from ..vulns.sources.types import VulnSource
 from ..vulns.models import VulnPackage, VulnResult
-from ..issues.models import IssueResult
-from ..issues.ports.models import PortIssue
-from ..issues.versions.models import VersionIssue
+from ..models import IssueResult
+from ..versions.models import VersionIssue
+from ..nginx.models import NginxIssue
+from ..services.models import ServicesTaskResult
 
 __all__ = ["report_task"]
 
@@ -120,6 +121,7 @@ def report_task(
     vulns: List[VulnResult],
     *,
     issues: Optional[List[IssueResult]] = None,
+    services: Optional[List[ServicesTaskResult]] = None,
 ) -> str:
     lines: List[str] = ["# Уязвимости"]
 
@@ -149,8 +151,10 @@ def report_task(
                 if issue.service is not None:
                     location = f"{location} ({escape(issue.service)})"
 
-            if isinstance(issue, PortIssue):
-                reference = f"{issue.published}:{issue.target}/{escape(issue.protocol)}"
+            if isinstance(issue, NginxIssue):
+                if issue.line is not None:
+                    location = f"{location}:{issue.line}"
+
                 location = f"{location} ({escape(issue.service)})"
 
             description = escape(issue.description)
@@ -158,5 +162,28 @@ def report_task(
 
             lines.append("")
             lines.append(f"- **{kind}**: {description} — {reference} ({location})")
+
+    if services:
+        if not issues:
+            lines.extend(["", "# Недостатки конфигурации"])
+
+        for compose in services:
+            location = escape(compose.path.as_posix()) if compose.path else "Unknown"
+
+            for service in compose.services:
+                source = f"{location} ({escape(service.name)})"
+
+                for port in service.ports:
+                    protocol = port.protocol.value if port.protocol else "tcp"
+                    lines.append(f"- **published_port**: {port.published}:{port.target}/{escape(protocol)} ({source})")
+
+                for variable in sorted(service.secrets.access.environment):
+                    lines.append(f"- **secret_environment**: {escape(variable)} ({source})")
+
+                for path in sorted(service.secrets.access.mounts):
+                    lines.append(f"- **secret_mount**: {escape(path.as_posix())} ({source})")
+
+                for path in sorted(service.secrets.permissions.mounts):
+                    lines.append(f"- **secret_mount_writable**: {escape(path.as_posix())} ({source})")
 
     return "\n".join(lines)

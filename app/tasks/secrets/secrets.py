@@ -4,9 +4,9 @@ from pathlib import Path
 from typing import List, Set
 
 from .models import SecretsTaskResult
-from .settings import SecretsTaskEnvironment
+from .settings import SecretsTaskSettingsEnvironment
 
-from ..collect.models import CollectResult
+from ..matches.models import MatchesTaskResult
 
 from matchers.docker.compose.models import DockerComposeMatch
 from matchers.secrets.content.models import SecretsContentMatch
@@ -17,7 +17,7 @@ __all__ = ["secrets_task"]
 
 def _collect_environment(
     compose_matches: List[DockerComposeMatch],
-    settings: SecretsTaskEnvironment,
+    settings: SecretsTaskSettingsEnvironment,
 ) -> Set[str]:
     environment: Set[str] = set()
 
@@ -93,17 +93,17 @@ def _collect_files(
 
 
 def secrets_task(
-    collect_result: CollectResult,
-    settings: SecretsTaskEnvironment,
+    matches_result: MatchesTaskResult,
+    settings: SecretsTaskSettingsEnvironment,
 ) -> SecretsTaskResult:
     environment = _collect_environment(
-        collect_result.docker.compose,
+        matches_result.docker.compose,
         settings,
     )
 
     files = _collect_files(
-        collect_result.secrets.content,
-        collect_result.secrets.files,
+        matches_result.secrets.content,
+        matches_result.secrets.files,
     )
 
     result = SecretsTaskResult(

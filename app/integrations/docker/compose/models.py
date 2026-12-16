@@ -1,5 +1,5 @@
 from typing import Dict, List, Optional
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 from ..enums import DockerPortProtocol, DockerVolumeType
 
@@ -59,6 +59,7 @@ class DockerComposePort(BaseModel):
 
     published: Optional[str] = Field(
         default=None,
+        pattern=r"^[0-9]+(?:-[0-9]+)?$",
         description="Published host port or range as returned by Compose",
     )
 
@@ -71,6 +72,29 @@ class DockerComposePort(BaseModel):
         default=None,
         description="Normalized protocol, including Compose defaults",
     )
+
+    @field_validator("published")
+    @classmethod
+    def validate_published(cls, value: Optional[str]) -> Optional[str]:
+        if value is None:
+            return value
+
+        start, separator, end = value.partition("-")
+
+        if not separator:
+            end = start
+
+        start, end = int(start), int(end)
+
+        is_range_invalid = (
+            start > end or
+            end > 65535
+        )
+
+        if is_range_invalid:
+            raise ValueError("Invalid published port range")
+
+        return value
 
 
 class DockerComposeService(BaseModel):

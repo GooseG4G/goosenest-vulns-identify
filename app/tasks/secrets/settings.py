@@ -2,10 +2,10 @@ from typing import List
 
 from pydantic import BaseModel, Field
 
-__all__ = ["SecretsTaskEnvironment", "SecretsTaskSettings"]
+__all__ = ["SecretsTaskSettingsEnvironment", "SecretsTaskSettings"]
 
 
-class SecretsTaskEnvironment(BaseModel):
+class SecretsTaskSettingsEnvironment(BaseModel):
     match: List[str] = Field(
         default_factory=list,
         description="Patterns for secret environment variable names",
@@ -18,7 +18,7 @@ class SecretsTaskEnvironment(BaseModel):
 
 
 class SecretsTaskSettings(BaseModel):
-    environment: SecretsTaskEnvironment = Field(
-        default_factory=SecretsTaskEnvironment,
+    environment: SecretsTaskSettingsEnvironment = Field(
+        default_factory=SecretsTaskSettingsEnvironment,
         description="Secret environment variable matching settings",
     )

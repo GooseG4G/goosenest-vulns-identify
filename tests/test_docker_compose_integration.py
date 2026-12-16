@@ -4,13 +4,26 @@ import unittest
 from pathlib import Path
 from unittest.mock import Mock, patch
 
+from pydantic import ValidationError
+
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "app"))
 
 from integrations.docker.compose import get_docker_compose
+from integrations.docker.compose.models import DockerComposePort
 from matchers.docker.compose import get_docker_compose_matcher
 
 
 class DockerComposeIntegrationTests(unittest.TestCase):
+    def test_published_port_format(self):
+        for value in (None, "0", "8080", "8000-8010", "65535"):
+            with self.subTest(value=value):
+                self.assertEqual(DockerComposePort(target=80, published=value).published, value)
+
+        for value in ("", "8000-", "-8000", "80-81-82", "abc", "65536", "9000-8000"):
+            with self.subTest(value=value):
+                with self.assertRaises(ValidationError):
+                    DockerComposePort(target=80, published=value)
+
     def test_config_is_normalized_and_matcher_parses_image(self):
         payload = {"services": {"web": {
             "image": "nginx:1.27",

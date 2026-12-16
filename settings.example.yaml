@@ -4,6 +4,8 @@ git: git
 project:
   root: /path/to/project
   branch:
+  
+  # Git wildcards
   ignore: [
     .git/, .venv/, venv/, node_modules/,
     __pycache__/, .mypy_cache/, .pytest_cache/, .ruff_cache/,
@@ -12,75 +14,84 @@ project:
 
 matchers:
   docker:
+    # Git wildcards
     dockerfile: [Dockerfile, .dockerfile]
 
     compose:
+      # Git wildcards
       match: [
         docker-compose.yml,
         docker-compose.yaml
       ]
 
+      # Git wildcards
       ignore: []
 
   requirements:
+    # Git wildcards
     match: [requirements.txt]
+    
+    # Git wildcards
     ignore: []
 
   environment:
+    # Git wildcards
     match: [.env]
+    
+    # Git wildcards
     ignore: []
 
   nginx:
+    # Git wildcards
     match: [
       "**/nginx/nginx.conf",
       "**/nginx/conf.d/*.conf"
     ]
 
+    # Git wildcards
     ignore: []
 
   secrets:
     content:
+      # Git wildcards
       match: ["*"]
+      
+      # Git wildcards
       ignore: [.env]
 
     files:
+      # Git wildcards
       match: [
         "*.key", "*.priv", "*.pem", "*.p12", "*.pfx",
         "*password*", "*secret*", "*token*", "*credential*",
         id_rsa, id_ed25519, id_ecdsa, id_dsa
       ]
 
+      # Git wildcards
       ignore: []
 
 tasks:
-  issues:
-    ports:
-      web: [80, 443]
-      api:
-        publish: [8080]
+  secrets:
+    environment:
+      # Shell wildcards
+      match: [
+        "*PASSWORD*",
+        "*TOKEN*",
+        "*SECRET*"
+      ]
+      
+      # Shell wildcards
+      ignore: ["*PASSWORD_FILE*"]
 
-      services:
-        redis: []
-        db:
-          publish: []
+  services:
+    web:
+      ports: [80, 443]
+      secrets:
+        environment: [DB_PASSWORD]
+        mounts: [secrets/db_password]
 
-    secrets:
-      environment:
-        match: [
-          "*PASSWORD*",
-          "*TOKEN*",
-          "*SECRET*"
-        ]
-
-        services:
-          web:
-            variables: [DB_PASSWORD]
-          db:
-            variables: [DB_PASSWORD]
-
-      files:
-        services:
-          web:
-            files: [secrets/db_password]
-          db:
-            files: [secrets/db_password]
+    db:
+      ports: []
+      secrets:
+        environment: [DB_PASSWORD]
+        mounts: [secrets/db_password]

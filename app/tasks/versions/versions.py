@@ -2,7 +2,7 @@ from typing import List
 
 from .models import VersionIssue
 
-from ...collect.models import CollectResult
+from ..matches.models import MatchesTaskResult
 
 from matchers.docker.models import DockerImage
 
@@ -19,10 +19,10 @@ def _is_unpinned_image(image: DockerImage) -> bool:
     return image.tag is None or image.tag.lower() == "latest"
 
 
-def versions_task(collect_result: CollectResult) -> List[VersionIssue]:
+def versions_task(matches_result: MatchesTaskResult) -> List[VersionIssue]:
     results: List[VersionIssue] = []
 
-    for requirement in collect_result.requirements:
+    for requirement in matches_result.requirements:
         for package in requirement.packages:
             if package.error is not None or package.pinned is not False:
                 continue
@@ -36,7 +36,7 @@ def versions_task(collect_result: CollectResult) -> List[VersionIssue]:
             )
             results.append(result)
 
-    for dockerfile in collect_result.docker.dockerfiles:
+    for dockerfile in matches_result.docker.dockerfiles:
         for stage in dockerfile.stages:
             if stage.image is None or not _is_unpinned_image(stage.image):
                 continue
@@ -68,7 +68,7 @@ def versions_task(collect_result: CollectResult) -> List[VersionIssue]:
                     )
                     results.append(result)
 
-    for compose in collect_result.docker.compose:
+    for compose in matches_result.docker.compose:
         if compose.config is None or compose.error is not None:
             continue
 

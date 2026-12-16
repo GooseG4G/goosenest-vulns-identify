@@ -13,8 +13,7 @@ from .models import VulnPackage, VulnResult
 from .mappings import OSV_PACKAGE_ECOSYSTEM_BY_MANAGER
 from .types import VulnPackageByKey, VulnSourcesByPackage
 
-from ..collect.models import CollectResult, DockerCollect
-
+from ..matches.models import MatchesTaskResult, DockerCollect
 
 from integrations.osv.query.models import (
     OsvQueryPackage,
@@ -364,12 +363,12 @@ async def _fetch_osv_vulns(packages: VulnPackageByKey) -> List[VulnResult]:
     return [*results.values()]
 
 
-async def vulns_task(collect_result: CollectResult) -> List[VulnResult]:
+async def vulns_task(matches_result: MatchesTaskResult) -> List[VulnResult]:
     sources: VulnSourcesByPackage = defaultdict(list)
 
     docker_packages = (
         _collect_docker_packages
-        (collect_result.docker)
+        (matches_result.docker)
     )
 
     for key, package in docker_packages.items():
@@ -377,7 +376,7 @@ async def vulns_task(collect_result: CollectResult) -> List[VulnResult]:
 
     requirement_packages = (
         _collect_requirement_packages
-        (collect_result.requirements)
+        (matches_result.requirements)
     )
 
     for key, package in requirement_packages.items():

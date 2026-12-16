@@ -13,7 +13,7 @@ from matchers.docker.image.models import DockerImageMatch
 from matchers.docker.models import DockerImage
 from matchers.packages.declarations.models import PackageDeclarationMatch
 from matchers.requirements.models import RequirementsMatch
-from tasks.collect.models import CollectResult, DockerCollect
+from tasks.matches.models import MatchesTaskResult, DockerCollect
 from tasks.vulns.models import VulnPackage
 from tasks.vulns.sources.models import DockerfileSource, DockerImageSource, RequirementsSource
 from tasks.vulns.vulns import _collect_docker_packages, _collect_requirement_packages, _fetch_osv_vulns, vulns_task
@@ -55,7 +55,7 @@ class VulnsCollectTests(unittest.TestCase):
         self.assertEqual(docker_packages[key].sources[1].line, 7)
         self.assertIn(("requests", "2.0", PackageManager.APT), docker_packages)
 
-        collected = CollectResult(project=Path('.'), requirements=requirements, docker=docker)
+        collected = MatchesTaskResult(project=Path('.'), requirements=requirements, docker=docker)
         with patch('tasks.vulns.vulns._fetch_osv_vulns', new_callable=AsyncMock, return_value={}) as get_vulns:
             asyncio.run(vulns_task(collected))
         queries = get_vulns.await_args.args[0]

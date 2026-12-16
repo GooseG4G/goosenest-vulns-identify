@@ -11,12 +11,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "app"))
 
 from environment import get_app_environment
 from settings.settings import get_app_settings
-from tasks.collect.collect import collect_task
-from tasks.issues.ports import ports_task
+from tasks.matches.matches import matches_task
 
 
 class SettingsPipelineTests(unittest.TestCase):
-    def test_yaml_settings_reach_matchers_and_port_task(self):
+    def test_yaml_settings_reach_matchers(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory) / "project"
             root.mkdir()
@@ -39,7 +38,7 @@ class SettingsPipelineTests(unittest.TestCase):
                         "files": ["*.key"],
                     },
                 },
-                "tasks": {"issues": {"ports": {"web": [80]}}},
+                "tasks": {"services": {"web": {"ports": [80]}}},
             }
 
             filepath = Path(directory) / "settings.yaml"
@@ -58,16 +57,14 @@ class SettingsPipelineTests(unittest.TestCase):
                 settings = get_app_settings()
 
             with patch("integrations.docker.compose.compose.subprocess.run", return_value=compose) as run:
-                collected = collect_task(settings.project, settings.matchers, settings.docker)
-
-            ports = ports_task(collected.docker, settings.tasks.issues.ports)
+                collected = matches_task(settings.project, settings.matchers, settings.docker)
 
             self.assertEqual(run.call_args.args[0][0], "custom-docker")
             self.assertEqual([item.path.name for item in collected.requirements], ["dependencies.txt"])
             self.assertEqual([item.path.name for item in collected.environment], [".env"])
             self.assertEqual([item.path.name for item in collected.secrets.files], ["secret.key"])
             self.assertIn("secret.key", [item.path.name for item in collected.secrets.content])
-            self.assertEqual([item.published for item in ports], [8080])
+            self.assertEqual(settings.tasks.services.model_extra["web"].ports, [80])
 
 
 if __name__ == "__main__":
