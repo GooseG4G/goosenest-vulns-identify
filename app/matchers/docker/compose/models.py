@@ -11,9 +11,6 @@ from integrations.docker.compose.models import (
 )
 
 __all__ = [
-    "DockerComposeBuild",
-    "DockerComposeVolume",
-    "DockerComposePort",
     "DockerComposeService",
     "DockerComposeConfig",
     "DockerComposeMatch",
