@@ -3,19 +3,19 @@ from pathlib import Path
 from typing import Literal, Optional
 from pydantic import BaseModel, Field
 
-from .enums import VulnSourceType
+from .enums import PackageSourceType
 from matchers.packages.enums import PackageManager
 
 __all__ = [
-    "DockerfileSource",
-    "DockerImageSource",
-    "RequirementsSource",
+    "DockerfilePackageSource",
+    "DockerImagePackageSource",
+    "RequirementsPackageSource",
 ]
 
 
-class RequirementsSource(BaseModel):
-    type: Literal[VulnSourceType.REQUIREMENTS] = Field(
-        default=VulnSourceType.REQUIREMENTS,
+class RequirementsPackageSource(BaseModel):
+    type: Literal[PackageSourceType.REQUIREMENTS] = Field(
+        default=PackageSourceType.REQUIREMENTS,
         description="Package source type",
     )
 
@@ -35,9 +35,9 @@ class RequirementsSource(BaseModel):
     )
 
 
-class DockerfileSource(BaseModel):
-    type: Literal[VulnSourceType.DOCKERFILE] = Field(
-        default=VulnSourceType.DOCKERFILE,
+class DockerfilePackageSource(BaseModel):
+    type: Literal[PackageSourceType.DOCKERFILE] = Field(
+        default=PackageSourceType.DOCKERFILE,
         description="Package source type",
     )
 
@@ -62,9 +62,9 @@ class DockerfileSource(BaseModel):
     )
 
 
-class DockerImageSource(BaseModel):
-    type: Literal[VulnSourceType.DOCKER_IMAGE] = Field(
-        default=VulnSourceType.DOCKER_IMAGE,
+class DockerImagePackageSource(BaseModel):
+    type: Literal[PackageSourceType.IMAGE] = Field(
+        default=PackageSourceType.IMAGE,
         description="Package source type",
     )
 

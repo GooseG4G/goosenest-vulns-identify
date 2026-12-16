@@ -1,43 +1,33 @@
-from typing import DefaultDict, Dict, List, Tuple, TypeAlias
+from typing import Dict, Tuple, TypeAlias
 
 from .models import VulnPackage
-from .sources.types import VulnSource
 
 from matchers.packages.enums import PackageManager
 from matchers.packages.models import PackageMatch
 from matchers.packages.declarations.models import PackageDeclarationMatch
-from matchers.requirements.models import RequirementsMatch
-from matchers.docker.dockerfile.models import DockerfileMatch, DockerfileRun
+
 from matchers.docker.image.models import DockerImageMatch
+from matchers.docker.dockerfile.models import DockerfileMatch, DockerfileRun
+
+from matchers.requirements.models import RequirementsMatch
 
 __all__ = [
     "VulnPackageKey",
-    "VulnSourcesByPackage",
     "VulnPackageByKey",
-    "RequirementPackageItem",
     "DockerfilePackageItem",
     "DockerImagePackageItem",
+    "RequirementPackageItem",
 ]
 
 
 VulnPackageKey: TypeAlias = Tuple[
-    str, str, 
+    str, str,
     PackageManager
 ]
 
 VulnPackageByKey: TypeAlias = Dict[
     VulnPackageKey,
     VulnPackage
-]
-
-VulnSourcesByPackage: TypeAlias = DefaultDict[
-    VulnPackageKey,
-    List[VulnSource]
-]
-
-RequirementPackageItem: TypeAlias = Tuple[
-    PackageDeclarationMatch,
-    RequirementsMatch,
 ]
 
 DockerfilePackageItem: TypeAlias = Tuple[
@@ -53,3 +43,7 @@ DockerImagePackageItem: TypeAlias = Tuple[
     DockerImageMatch,
 ]
 
+RequirementPackageItem: TypeAlias = Tuple[
+    PackageDeclarationMatch,
+    RequirementsMatch,
+]

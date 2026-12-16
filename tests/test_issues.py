@@ -8,7 +8,8 @@ from matchers.docker.compose.models import DockerComposeMatch
 from matchers.docker.dockerfile.models import DockerfileMatch
 from matchers.requirements.models import RequirementsMatch
 from tasks.matches.models import MatchesTaskResult, DockerCollect
-from tasks.versions import versions_task
+from tasks.versions.packages import package_versions_task
+from tasks.versions.images import image_versions_task
 from tasks.report.report import report_task
 
 
@@ -35,13 +36,43 @@ class IssueTests(unittest.TestCase):
             docker=DockerCollect(dockerfiles=[dockerfile], compose=[compose]),
         )
 
-        results = versions_task(collected)
+        packages = package_versions_task(collected)
+        images = image_versions_task(collected)
 
-        self.assertEqual([item.type for item in results], [
-            "requirement", "dockerfile_image", "dockerfile_apt", "compose_image",
+        self.assertEqual([item.name for item in packages], ["requests", "curl"])
+        self.assertEqual([item.name for item in images], ["python", "postgres"])
+        self.assertEqual(packages[0].sources[0].line, 1)
+        self.assertEqual(images[-1].sources[0].service, "db")
+
+    def test_versions_group_sources_and_distinguish_managers(self):
+        requirements = RequirementsMatch(path="requirements.txt", packages=[
+            {"name": "curl", "reference": "curl>=1", "pinned": False, "line": 2},
         ])
-        self.assertEqual(results[0].line, 1)
-        self.assertEqual(results[-1].service, "db")
+        dockerfile = DockerfileMatch(path="Dockerfile", stages=[
+            {"line": 1, "image": "python:latest"},
+        ], runs=[{"line": 3,
+            "pip": {"packages": [{"name": "curl", "reference": "curl", "pinned": False}]},
+            "apt": {"packages": [{"name": "curl", "reference": "curl", "pinned": False}]},
+        }])
+        compose = DockerComposeMatch(path="compose.yml", config={"services": {
+            "web": {"image": "python"},
+        }})
+        collected = MatchesTaskResult(project=Path("."), requirements=[requirements],
+            docker=DockerCollect(dockerfiles=[dockerfile], compose=[compose]))
+
+        packages = package_versions_task(collected)
+        images = image_versions_task(collected)
+        pip = next(item for item in packages if item.name == "curl" and item.manager == "pip")
+        apt = next(item for item in packages if item.name == "curl" and item.manager == "apt")
+        image = next(item for item in images if item.name == "python")
+
+        self.assertEqual([source.type for source in pip.sources], ["requirements", "dockerfile"])
+        self.assertEqual(len(apt.sources), 1)
+        self.assertEqual([source.type for source in image.sources], ["dockerfile", "compose"])
+        for result in [*packages, *images]:
+            restored = type(result).model_validate(result.model_dump(mode="json"))
+            self.assertEqual([type(source) for source in restored.sources], [type(source) for source in result.sources])
+        self.assertIn("requirements.txt:2", report_task([], package_versions=packages, image_versions=images))
 
 
 if __name__ == "__main__":

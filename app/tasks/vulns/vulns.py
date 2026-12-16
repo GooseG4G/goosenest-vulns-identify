@@ -3,16 +3,19 @@ from httpx import AsyncClient
 from collections import defaultdict
 from typing import DefaultDict, Dict, Iterator, List, Set, Tuple
 
-from .sources.models import (
-    DockerfileSource,
-    DockerImageSource,
-    RequirementsSource,
+from ..sources.packages.models import (
+    DockerfilePackageSource,
+    DockerImagePackageSource,
+    RequirementsPackageSource,
 )
+
+from ..sources.packages.types import PackageSource
 
 from .models import VulnPackage, VulnResult
 from .mappings import OSV_PACKAGE_ECOSYSTEM_BY_MANAGER
+
 from .types import (
-    VulnPackageByKey, VulnSourcesByPackage,
+    VulnPackageByKey, VulnPackageKey,
     RequirementPackageItem, DockerfilePackageItem, DockerImagePackageItem,
 )
 
@@ -40,14 +43,21 @@ from matchers.docker.dockerfile.models import DockerfileMatch
 __all__ = ["vulns_task"]
 
 
-def _iter_requirement_packages(requirements: List[RequirementsMatch]) -> Iterator[RequirementPackageItem]:
+def _iter_requirement_packages(
+    requirements: List[RequirementsMatch],
+) -> Iterator[RequirementPackageItem]:
     for requirement in requirements:
         for package in requirement.packages:
             yield package, requirement
 
 
-def _collect_requirement_packages(requirements: List[RequirementsMatch],) -> VulnPackageByKey:
-    sources: VulnSourcesByPackage = defaultdict(list)
+def _collect_requirement_packages(
+    requirements: List[RequirementsMatch],
+) -> VulnPackageByKey:
+    sources: DefaultDict[
+        VulnPackageKey,
+        List[PackageSource],
+    ] = defaultdict(list)
 
     items = _iter_requirement_packages(requirements)
 
@@ -64,7 +74,7 @@ def _collect_requirement_packages(requirements: List[RequirementsMatch],) -> Vul
             PackageManager.PIP,
         )
 
-        source = RequirementsSource(
+        source = RequirementsPackageSource(
             reference=package.reference,
             path=requirement.path,
             line=package.line,
@@ -88,7 +98,9 @@ def _collect_requirement_packages(requirements: List[RequirementsMatch],) -> Vul
     return packages
 
 
-def _iter_dockerfile_packages(dockerfiles: List[DockerfileMatch]) -> Iterator[DockerfilePackageItem]:
+def _iter_dockerfile_packages(
+    dockerfiles: List[DockerfileMatch],
+) -> Iterator[DockerfilePackageItem]:
     for dockerfile in dockerfiles:
         for run in dockerfile.runs:
             metadata = [
@@ -101,8 +113,13 @@ def _iter_dockerfile_packages(dockerfiles: List[DockerfileMatch]) -> Iterator[Do
                     yield package, manager, run, dockerfile
 
 
-def _collect_dockerfile_packages(dockerfiles: List[DockerfileMatch],) -> VulnPackageByKey:
-    sources: VulnSourcesByPackage = defaultdict(list)
+def _collect_dockerfile_packages(
+    dockerfiles: List[DockerfileMatch],
+) -> VulnPackageByKey:
+    sources: DefaultDict[
+        VulnPackageKey,
+        List[PackageSource],
+    ] = defaultdict(list)
 
     items = _iter_dockerfile_packages(dockerfiles)
 
@@ -119,7 +136,7 @@ def _collect_dockerfile_packages(dockerfiles: List[DockerfileMatch],) -> VulnPac
             manager,
         )
 
-        source = DockerfileSource(
+        source = DockerfilePackageSource(
             reference=package.reference,
             path=dockerfile.path,
             line=run.line,
@@ -144,7 +161,9 @@ def _collect_dockerfile_packages(dockerfiles: List[DockerfileMatch],) -> VulnPac
     return packages
 
 
-def _iter_docker_image_packages(images: List[DockerImageMatch]) -> Iterator[DockerImagePackageItem]:
+def _iter_docker_image_packages(
+    images: List[DockerImageMatch],
+) -> Iterator[DockerImagePackageItem]:
     for image in images:
         metadata = [
             (image.apt.packages, PackageManager.APT),
@@ -156,8 +175,13 @@ def _iter_docker_image_packages(images: List[DockerImageMatch]) -> Iterator[Dock
                 yield package, manager, image
 
 
-def _collect_docker_image_packages(images: List[DockerImageMatch]) -> VulnPackageByKey:
-    sources: VulnSourcesByPackage = defaultdict(list)
+def _collect_docker_image_packages(
+    images: List[DockerImageMatch],
+) -> VulnPackageByKey:
+    sources: DefaultDict[
+        VulnPackageKey,
+        List[PackageSource],
+    ] = defaultdict(list)
 
     items = _iter_docker_image_packages(images)
 
@@ -174,7 +198,7 @@ def _collect_docker_image_packages(images: List[DockerImageMatch]) -> VulnPackag
             manager,
         )
 
-        source = DockerImageSource(
+        source = DockerImagePackageSource(
             reference=image.image.reference,
             manager=manager,
         )
@@ -198,7 +222,10 @@ def _collect_docker_image_packages(images: List[DockerImageMatch]) -> VulnPackag
 
 
 def _collect_docker_packages(docker_collect: DockerCollect) -> VulnPackageByKey:
-    sources: VulnSourcesByPackage = defaultdict(list)
+    sources: DefaultDict[
+        VulnPackageKey,
+        List[PackageSource],
+    ] = defaultdict(list)
 
     image_packages = (
         _collect_docker_image_packages
@@ -388,7 +415,10 @@ async def _fetch_osv_vulns(packages: VulnPackageByKey) -> List[VulnResult]:
 
 
 async def vulns_task(matches_result: MatchesTaskResult) -> List[VulnResult]:
-    sources: VulnSourcesByPackage = defaultdict(list)
+    sources: DefaultDict[
+        VulnPackageKey,
+        List[PackageSource],
+    ] = defaultdict(list)
 
     docker_packages = (
         _collect_docker_packages

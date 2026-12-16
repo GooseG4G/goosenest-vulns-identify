@@ -1,30 +1,35 @@
 from html import escape
 from typing import List, Optional
 
-from ..vulns.sources.models import (
-    DockerfileSource,
-    DockerImageSource,
-    RequirementsSource,
+from ..sources.packages.models import (
+    DockerfilePackageSource,
+    DockerImagePackageSource,
+    RequirementsPackageSource,
 )
 
-from ..vulns.sources.types import VulnSource
+from ..sources.packages.types import PackageSource
 from ..vulns.models import VulnPackage, VulnResult
 from ..models import IssueResult
-from ..versions.models import VersionIssue
+from ..versions.packages.models import PackageVersionResult
+from ..versions.images.models import ImageVersionResult
+from ..sources.images.models import (
+    DockerComposeImageSource as VersionDockerComposeImageSource,
+    DockerfileImageSource as VersionDockerfileImageSource,
+)
 from ..nginx.models import NginxIssue
 from ..services.models import ServiceTaskResult
 
 __all__ = ["report_task"]
 
 
-def _format_source(source: VulnSource) -> str:
-    if isinstance(source, DockerImageSource):
+def _format_source(source: PackageSource) -> str:
+    if isinstance(source, DockerImagePackageSource):
         reference = escape(source.reference)
         manager = escape(source.manager)
 
         return f"- Docker image: {reference} ({manager})"
 
-    if isinstance(source, DockerfileSource):
+    if isinstance(source, DockerfilePackageSource):
         location = "Unknown"
 
         if source.path is not None:
@@ -42,7 +47,7 @@ def _format_source(source: VulnSource) -> str:
 
         return f"- {location}"
 
-    if isinstance(source, RequirementsSource):
+    if isinstance(source, RequirementsPackageSource):
         location = "Unknown"
 
         if source.path is not None:
@@ -122,6 +127,8 @@ def report_task(
     *,
     issues: Optional[List[IssueResult]] = None,
     services: Optional[List[ServiceTaskResult]] = None,
+    package_versions: Optional[List[PackageVersionResult]] = None,
+    image_versions: Optional[List[ImageVersionResult]] = None,
 ) -> str:
     lines: List[str] = ["# Уязвимости"]
 
@@ -142,15 +149,6 @@ def report_task(
 
             reference = ""
 
-            if isinstance(issue, VersionIssue):
-                reference = escape(issue.reference)
-
-                if issue.line is not None:
-                    location = f"{location}:{issue.line}"
-
-                if issue.service is not None:
-                    location = f"{location} ({escape(issue.service)})"
-
             if isinstance(issue, NginxIssue):
                 if issue.line is not None:
                     location = f"{location}:{issue.line}"
@@ -162,6 +160,30 @@ def report_task(
 
             lines.append("")
             lines.append(f"- **{kind}**: {description} — {reference} ({location})")
+
+    if package_versions or image_versions:
+        lines.extend(["", "# Незакреплённые версии"])
+
+        for version in [*(package_versions or []), *(image_versions or [])]:
+            name = escape(version.name)
+            lines.extend(["", f"## {name}", "", "<details>", "<summary>Источники</summary>", ""])
+
+            for source in version.sources:
+                location = escape(source.path.as_posix()) if source.path else "Unknown"
+
+                if isinstance(source, (RequirementsPackageSource, DockerfilePackageSource, VersionDockerfileImageSource)) and source.line is not None:
+                    location = f"{location}:{source.line}"
+
+                if isinstance(source, VersionDockerComposeImageSource):
+                    location = f"{location} ({escape(source.service)})"
+
+                if isinstance(source, DockerfilePackageSource):
+                    location = f"{location} ({escape(source.manager.value)})"
+
+                reference = escape(source.reference or version.name)
+                lines.append(f"- {location} — {reference}")
+
+            lines.extend(["", "</details>"])
 
     if services:
         if not issues:

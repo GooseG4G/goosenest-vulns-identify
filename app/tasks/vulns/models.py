@@ -1,7 +1,7 @@
 from typing import List, Optional
 from pydantic import BaseModel, Field
 
-from .sources.types import VulnSource
+from ..sources.packages.types import PackageSource
 
 __all__ = [
     "VulnPackage",
@@ -20,11 +20,10 @@ class VulnPackage(BaseModel):
         description="Package version",
     )
 
-    sources: List[VulnSource] = Field(
+    sources: List[PackageSource] = Field(
         default_factory=list,
         description="Locations where the package was discovered",
     )
-
 
 
 class VulnResult(BaseModel):

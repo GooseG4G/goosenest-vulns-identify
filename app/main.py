@@ -6,7 +6,8 @@ from settings.settings import get_app_settings
 from tasks.matches import matches_task
 from tasks.report import report_task
 from tasks.vulns import vulns_task
-from tasks.versions import versions_task
+from tasks.versions.packages import package_versions_task
+from tasks.versions.images import image_versions_task
 from tasks.nginx import nginx_task
 from tasks.secrets import secrets_task
 from tasks.services import services_task
@@ -30,7 +31,8 @@ async def main() -> None:
         docker_settings=settings.docker,
     )
     vuln_results = await vulns_task(matches_result)
-    version_results = versions_task(matches_result)
+    package_versions = package_versions_task(matches_result)
+    image_versions = image_versions_task(matches_result)
     nginx_results = nginx_task(matches_result)
     secrets_result = secrets_task(
         matches_result,
@@ -44,7 +46,9 @@ async def main() -> None:
 
     report = report_task(
         vuln_results,
-        issues=[*version_results, *nginx_results],
+        issues=nginx_results,
+        package_versions=package_versions,
+        image_versions=image_versions,
         services=services_result,
     )
 

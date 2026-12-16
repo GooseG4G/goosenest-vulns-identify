@@ -15,7 +15,7 @@ from matchers.packages.declarations.models import PackageDeclarationMatch
 from matchers.requirements.models import RequirementsMatch
 from tasks.matches.models import MatchesTaskResult, DockerCollect
 from tasks.vulns.models import VulnPackage
-from tasks.vulns.sources.models import DockerfileSource, DockerImageSource, RequirementsSource
+from tasks.sources.packages.models import DockerfilePackageSource, DockerImagePackageSource, RequirementsPackageSource
 from tasks.vulns.vulns import _collect_docker_packages, _collect_requirement_packages, _fetch_osv_vulns, vulns_task
 
 
@@ -50,8 +50,8 @@ class VulnsCollectTests(unittest.TestCase):
         requirement_packages = _collect_requirement_packages(requirements)
         docker_packages = _collect_docker_packages(docker)
         self.assertEqual(list(requirement_packages), [key])
-        self.assertIsInstance(requirement_packages[key].sources[0], RequirementsSource)
-        self.assertEqual([type(source) for source in docker_packages[key].sources], [DockerImageSource, DockerfileSource])
+        self.assertIsInstance(requirement_packages[key].sources[0], RequirementsPackageSource)
+        self.assertEqual([type(source) for source in docker_packages[key].sources], [DockerImagePackageSource, DockerfilePackageSource])
         self.assertEqual(docker_packages[key].sources[1].line, 7)
         self.assertIn(("requests", "2.0", PackageManager.APT), docker_packages)
 
