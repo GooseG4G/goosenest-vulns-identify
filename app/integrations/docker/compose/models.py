@@ -9,6 +9,7 @@ __all__ = [
     "DockerComposePort",
     "DockerComposeService",
     "DockerComposeConfig",
+    "DockerComposeContainer",
 ]
 
 
@@ -131,3 +132,33 @@ class DockerComposeConfig(BaseModel):
     )
 
 
+class DockerComposeContainer(BaseModel):
+    id: str = Field(
+        ...,
+        alias="ID",
+        description="Container identifier",
+    )
+
+    name: str = Field(
+        ...,
+        alias="Name",
+        description="Container name",
+    )
+
+    project: str = Field(
+        ...,
+        alias="Project",
+        description="Compose project name",
+    )
+
+    service: str = Field(
+        ...,
+        alias="Service",
+        description="Compose service name",
+    )
+
+    state: str = Field(
+        ...,
+        alias="State",
+        description="Container state",
+    )
