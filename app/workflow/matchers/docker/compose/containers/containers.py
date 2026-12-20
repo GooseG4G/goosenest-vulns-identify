@@ -4,6 +4,10 @@ from typing import Dict, List, Optional
 from integrations.docker import get_docker
 from integrations.docker.compose.models import DockerComposeContainer
 from integrations.docker.enums import DockerPortProtocol
+from integrations.docker.models import (
+    DockerContainerMount,
+    DockerContainerNetworkSettings,
+)
 
 from ...models import DockerMatchMount, DockerMatchPort
 from .. import DockerComposeMatcher
@@ -114,21 +118,29 @@ class DockerComposeContainersMatcher(PackageMatcher, DockerComposeMatcher):
         return result
 
 
-    def _parse_docker_container(
+    def _parse_container_environment(
         self,
-        container: DockerComposeContainer,
-    ) -> DockerComposeContainerMatch:
-        inspect = self._docker.inspect(container.id)
+        environment: Optional[List[str]],
+    ) -> Dict[str, Optional[str]]:
+        result: Dict[str, Optional[str]] = {}
 
-        environment: Dict[str, Optional[str]] = {}
-
-        for item in inspect.config.environment or []:
+        for item in environment or []:
             name, separator, value = item.partition("=")
-            environment[name] = value if separator else None
 
-        mounts: List[DockerMatchMount] = []
+            if not separator:
+                continue
 
-        for mount in inspect.mounts:
+            result[name] = value
+
+        return result
+
+    def _parse_container_mounts(
+        self,
+        mounts: List[DockerContainerMount],
+    ) -> List[DockerMatchMount]:
+        results: List[DockerMatchMount] = []
+
+        for mount in mounts:
             result = DockerMatchMount(
                 type=mount.type,
                 source=mount.source,
@@ -136,22 +148,56 @@ class DockerComposeContainersMatcher(PackageMatcher, DockerComposeMatcher):
                 read_only=not mount.writable,
             )
 
-            mounts.append(result)
+            results.append(result)
 
-        ports: List[DockerMatchPort] = []
+        return results
 
-        for key, bindings in (inspect.network.ports or {}).items():
+    def _parse_container_ports(
+        self,
+        network: DockerContainerNetworkSettings,
+    ) -> List[DockerMatchPort]:
+        results: List[DockerMatchPort] = []
+
+        if not network.ports:
+            return results
+
+        for key, bindings in network.ports.items():
             target, protocol = key.split("/", 1)
+            protocol = DockerPortProtocol(protocol)
 
-            for binding in bindings or [None]:
+            if not bindings:
                 result = DockerMatchPort(
                     target=int(target),
-                    published=binding.host_port or None if binding else None,
-                    host_ip=binding.host_ip or None if binding else None,
-                    protocol=DockerPortProtocol(protocol),
+                    protocol=protocol,
                 )
 
-                ports.append(result)
+                results.append(result)
+                continue
+
+            for binding in bindings:
+                published = binding.host_port or None
+                host_ip = binding.host_ip or None
+
+                result = DockerMatchPort(
+                    target=int(target),
+                    published=published,
+                    host_ip=host_ip,
+                    protocol=protocol,
+                )
+
+                results.append(result)
+
+        return results
+
+    def _parse_docker_container(
+        self,
+        container: DockerComposeContainer,
+    ) -> DockerComposeContainerMatch:
+        inspect = self._docker.inspect(container.id)
+
+        environment = self._parse_container_environment(inspect.config.environment)
+        mounts = self._parse_container_mounts(inspect.mounts)
+        ports = self._parse_container_ports(inspect.network)
 
         apt_result = self._match_apt_packages(container.id)
         pip_result = self._match_pip_packages(container.id)

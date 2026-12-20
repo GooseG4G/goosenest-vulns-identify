@@ -5,7 +5,7 @@ from unittest.mock import patch
 
 from workflow.matchers.docker.compose.config.models import DockerComposeConfigMatch
 from workflow.matchers.docker.compose.containers.containers import DockerComposeContainersMatcher
-from integrations.docker.models import DockerContainerInspect
+from integrations.docker.models import DockerContainerInspect, DockerContainerNetworkSettings
 
 
 class ComposeContainersTests(unittest.TestCase):
@@ -50,6 +50,25 @@ class ComposeContainersTests(unittest.TestCase):
         self.assertEqual(first.apk.error.type, "ValueError")
         self.assertIn("ps", run.call_args.args[0])
         self.assertNotIn("--all", run.call_args.args[0])
+
+    def test_ports_preserve_unpublished_and_multiple_bindings(self):
+        network = DockerContainerNetworkSettings.model_validate({
+            "Ports": {
+                "80/tcp": None,
+                "443/tcp": [
+                    {"HostIp": "0.0.0.0", "HostPort": "8443"},
+                    {"HostIp": "::", "HostPort": "8443"},
+                ],
+            },
+        })
+
+        ports = DockerComposeContainersMatcher("docker")._parse_container_ports(network)
+
+        self.assertEqual([(port.target, port.published, port.host_ip) for port in ports], [
+            (80, None, None),
+            (443, "8443", "0.0.0.0"),
+            (443, "8443", "::"),
+        ])
 
     def test_inspect_error_is_attached_to_container(self):
         payload = '{"ID":"one","Name":"app-1","Project":"demo","Service":"web","State":"running"}\n'
