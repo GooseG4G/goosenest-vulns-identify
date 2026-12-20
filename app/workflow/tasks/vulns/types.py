@@ -9,6 +9,7 @@ from workflow.matchers.packages.declarations.models import PackageDeclarationMat
 
 from workflow.matchers.docker.images.models import DockerImageMatch
 from workflow.matchers.docker.dockerfile.models import DockerfileMatch, DockerfileRunMatch
+from workflow.matchers.docker.compose.containers.models import DockerComposeContainerMatch, DockerComposeContainersMatch
 
 from workflow.matchers.requirements.models import RequirementsMatch
 
@@ -18,6 +19,7 @@ __all__ = [
     "VulnSourcesByPackageKey",
     "DockerfilePackageItem",
     "DockerImagePackageItem",
+    "DockerContainerPackageItem",
     "RequirementPackageItem",
 ]
 
@@ -50,7 +52,15 @@ DockerImagePackageItem: TypeAlias = Tuple[
     DockerImageMatch,
 ]
 
+DockerContainerPackageItem: TypeAlias = Tuple[
+    PackageMatch,
+    PackageManager,
+    DockerComposeContainerMatch,
+    DockerComposeContainersMatch,
+]
+
 RequirementPackageItem: TypeAlias = Tuple[
     PackageDeclarationMatch,
+    PackageManager,
     RequirementsMatch,
 ]

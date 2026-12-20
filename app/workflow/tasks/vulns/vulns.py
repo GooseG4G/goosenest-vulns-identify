@@ -9,6 +9,7 @@ from .mappings import OSV_PACKAGE_ECOSYSTEM_BY_MANAGER
 from .types import (
     VulnPackageByKey, VulnSourcesByPackageKey,
     RequirementPackageItem, DockerfilePackageItem, DockerImagePackageItem,
+    DockerContainerPackageItem,
 )
 
 from ..matches.models import MatchesTaskResult, DockerMatches
@@ -31,6 +32,7 @@ from workflow.matchers.packages.enums import PackageManager
 from workflow.matchers.requirements.models import RequirementsMatch
 from workflow.matchers.docker.images.models import DockerImageMatch
 from workflow.matchers.docker.dockerfile.models import DockerfileMatch
+from workflow.matchers.docker.compose.containers.models import DockerComposeContainersMatch
 
 __all__ = ["vulns_task"]
 
@@ -38,9 +40,14 @@ __all__ = ["vulns_task"]
 def _iter_requirement_packages(
     requirements: List[RequirementsMatch],
 ) -> Iterator[RequirementPackageItem]:
-    for requirement in requirements:
-        for package in requirement.packages:
-            yield package, requirement
+    for requirement_match in requirements:
+        for package_match in requirement_match.packages:
+            item = (
+                package_match, PackageManager.PIP,
+                requirement_match,
+            )
+
+            yield item
 
 
 def _collect_requirement_packages(
@@ -50,14 +57,14 @@ def _collect_requirement_packages(
 
     items = _iter_requirement_packages(requirements)
 
-    for package, requirement in items:
+    for package, manager, requirement in items:
         if package.name is None:
             continue
 
         if package.version is None:
             continue
 
-        key = (package.name, package.version, PackageManager.PIP)
+        key = (package.name, package.version, manager)
         value = (requirement, package)
 
         sources[key].append(value)
@@ -79,26 +86,31 @@ def _collect_requirement_packages(
 
 
 def _iter_dockerfile_packages(
-    dockerfiles: List[DockerfileMatch],
+    dockerfile_matches: List[DockerfileMatch],
 ) -> Iterator[DockerfilePackageItem]:
-    for dockerfile in dockerfiles:
-        for run in dockerfile.runs:
+    for dockerfile_match in dockerfile_matches:
+        for run_match in dockerfile_match.runs:
             metadata = [
-                (run.apt.packages, PackageManager.APT),
-                (run.pip.packages, PackageManager.PIP),
+                (run_match.apt.packages, PackageManager.APT),
+                (run_match.pip.packages, PackageManager.PIP),
             ]
 
-            for packages, manager in metadata:
-                for package in packages:
-                    yield package, manager, run, dockerfile
+            for package_matches, package_manager in metadata:
+                for package_match in package_matches:
+                    item = (
+                        package_match, package_manager,
+                        run_match, dockerfile_match,
+                    )
+
+                    yield item
 
 
 def _collect_dockerfile_packages(
-    dockerfiles: List[DockerfileMatch],
+    dockerfile_matches: List[DockerfileMatch],
 ) -> VulnPackageByKey:
     sources: VulnSourcesByPackageKey = defaultdict(list)
 
-    items = _iter_dockerfile_packages(dockerfiles)
+    items = _iter_dockerfile_packages(dockerfile_matches)
 
     for package, manager, run, dockerfile in items:
         if package.name is None:
@@ -129,28 +141,33 @@ def _collect_dockerfile_packages(
 
 
 def _iter_docker_image_packages(
-    images: List[DockerImageMatch],
+    image_matches: List[DockerImageMatch],
 ) -> Iterator[DockerImagePackageItem]:
-    for image in images:
-        if image.error is not None or image.image is None:
+    for image_match in image_matches:
+        if image_match.error is not None or image_match.image is None:
             continue
 
         metadata = [
-            (image.apt.packages, PackageManager.APT),
-            (image.pip.packages, PackageManager.PIP),
+            (image_match.apt.packages, PackageManager.APT),
+            (image_match.pip.packages, PackageManager.PIP),
         ]
 
-        for packages, manager in metadata:
-            for package in packages:
-                yield package, manager, image
+        for package_matches, package_manager in metadata:
+            for package_match in package_matches:
+                item = (
+                    package_match, package_manager,
+                    image_match,
+                )
+
+                yield item
 
 
 def _collect_docker_image_packages(
-    images: List[DockerImageMatch],
+    image_matches: List[DockerImageMatch],
 ) -> VulnPackageByKey:
     sources: VulnSourcesByPackageKey = defaultdict(list)
 
-    items = _iter_docker_image_packages(images)
+    items = _iter_docker_image_packages(image_matches)
 
     for package, manager, image in items:
         if package.name is None:
@@ -161,6 +178,76 @@ def _collect_docker_image_packages(
 
         key = (package.name, package.version, manager)
         value = (image, package)
+
+        sources[key].append(value)
+
+    packages: VulnPackageByKey = {}
+
+    for key, values in sources.items():
+        name, version, _ = key
+
+        package = VulnPackage(
+            name=name,
+            version=version,
+            sources=values,
+        )
+
+        packages[key] = package
+
+    return packages
+
+
+def _iter_docker_container_packages(
+    compose_container_matches: List[DockerComposeContainersMatch],
+) -> Iterator[DockerContainerPackageItem]:
+    for compose_match in compose_container_matches:
+        if compose_match.error is not None:
+            continue
+
+        for container_match in compose_match.containers:
+            if container_match.error is not None:
+                continue
+
+            if container_match.container is None:
+                continue
+
+            metadata = [
+                (container_match.apt, PackageManager.APT),
+                (container_match.pip, PackageManager.PIP),
+            ]
+
+            for packages_match, package_manager in metadata:
+                if packages_match.error is not None:
+                    continue
+
+                for package_match in packages_match.packages:
+                    item = (
+                        package_match, package_manager,
+                        container_match, compose_match,
+                    )
+
+                    yield item
+
+
+def _collect_docker_container_packages(
+    compose_container_matches: List[DockerComposeContainersMatch],
+) -> VulnPackageByKey:
+    sources: VulnSourcesByPackageKey = defaultdict(list)
+
+    items = _iter_docker_container_packages(compose_container_matches)
+
+    for package, manager, container_match, compose_match in items:
+        if package.error is not None:
+            continue
+
+        if package.name is None:
+            continue
+
+        if package.version is None:
+            continue
+
+        key = (package.name, package.version, manager)
+        value = (compose_match, container_match, package)
 
         sources[key].append(value)
 
@@ -197,6 +284,14 @@ def _collect_docker_packages(docker_matches: DockerMatches) -> VulnPackageByKey:
     )
 
     for key, package in dockerfile_packages.items():
+        sources[key].extend(package.sources)
+
+    container_packages = (
+        _collect_docker_container_packages
+        (docker_matches.compose.containers)
+    )
+
+    for key, package in container_packages.items():
         sources[key].extend(package.sources)
 
     packages: VulnPackageByKey = {}

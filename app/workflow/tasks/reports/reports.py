@@ -10,6 +10,7 @@ from workflow.matchers.packages.declarations.models import PackageDeclarationMat
 from workflow.matchers.docker.images.models import DockerImageMatch
 from workflow.matchers.docker.dockerfile.models import DockerfileStageMatch
 from workflow.matchers.docker.compose.config.models import DockerComposeServiceMatch
+from workflow.matchers.docker.compose.containers.models import DockerComposeContainerMatch
 
 from ..vulns.models import VulnPackage, VulnResult
 from ..models import IssueResult
@@ -26,6 +27,7 @@ def _format_source(source: Tuple[MatchResult, ...]) -> str:
     reference = None
     service = None
     image = None
+    container = None
 
     for node in source:
         if isinstance(node, DockerImageMatch) and node.image is not None:
@@ -49,12 +51,19 @@ def _format_source(source: Tuple[MatchResult, ...]) -> str:
             if node.image is not None:
                 reference = node.image.reference
 
+        if isinstance(node, DockerComposeContainerMatch) and node.container is not None:
+            service = node.container.service
+            container = node.container.name
+
 
     if image is not None:
         return f"- Docker image: {escape(image)}"
 
     if service is not None:
         location = f"{location} ({escape(service)})"
+
+    if container is not None:
+        location = f"{location} — container: {escape(container)}"
 
     if reference:
         location = f"{location} — {escape(reference)}"

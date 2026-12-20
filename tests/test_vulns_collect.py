@@ -10,15 +10,60 @@ from integrations.osv.query.models import OsvQueryResponse
 from workflow.matchers.packages.enums import PackageManager
 from workflow.matchers.docker.dockerfile.models import DockerfileRunMatch, DockerfileMatch
 from workflow.matchers.docker.images.models import DockerImageMatch
+from workflow.matchers.docker.compose.containers.models import DockerComposeContainerMatch, DockerComposeContainersMatch
 from workflow.matchers.docker.models import DockerMatchImage
 from workflow.matchers.packages.declarations.models import PackageDeclarationMatch
 from workflow.matchers.requirements.models import RequirementsMatch
-from workflow.tasks.matches.models import MatchesTaskResult, DockerMatches
+from workflow.tasks.matches.models import MatchesTaskResult, DockerMatches, DockerComposeMatches
+from workflow.tasks.reports.reports import _format_source
 from workflow.tasks.vulns.models import VulnPackage
 from workflow.tasks.vulns.vulns import _collect_docker_packages, _collect_requirement_packages, _fetch_osv_vulns, vulns_task
 
 
 class VulnsCollectTests(unittest.TestCase):
+    def test_container_packages_preserve_sources_and_skip_errors(self):
+        error = {"type": "ValueError", "message": "failed"}
+        container = {
+            "ID": "one", "Name": "web-1", "Project": "demo",
+            "Service": "web", "State": "running",
+        }
+        first = DockerComposeContainerMatch(
+            container=container,
+            apt={"error": error, "packages": [{"name": "ignored", "version": "1"}]},
+            pip={"packages": [
+                {"name": "requests", "version": "2.0"},
+                {"name": "invalid", "version": "1", "error": error},
+                {"name": "missing"},
+            ]},
+            apk={"packages": [{"name": "apk-only", "version": "1"}]},
+        )
+        second = DockerComposeContainerMatch(
+            container={**container, "ID": "two", "Name": "web-2"},
+            pip={"packages": [{"name": "requests", "version": "2.0"}]},
+        )
+        failed = DockerComposeContainerMatch(
+            container=container, error=error,
+            pip={"packages": [{"name": "failed", "version": "1"}]},
+        )
+        missing = DockerComposeContainerMatch(pip={"packages": [{"name": "missing-container", "version": "1"}]})
+        compose = DockerComposeContainersMatch(path="compose.yml", containers=[first, second, failed, missing])
+        failed_compose = DockerComposeContainersMatch(path="failed.yml", error=error, containers=[first])
+        docker = DockerMatches(compose=DockerComposeMatches(containers=[compose, failed_compose]))
+        requirements = [RequirementsMatch(packages=[PackageDeclarationMatch(name="requests", version="2.0")])]
+        matches = MatchesTaskResult(project=Path("."), docker=docker, requirements=requirements)
+
+        with patch("workflow.tasks.vulns.vulns._fetch_osv_vulns", new_callable=AsyncMock, return_value=[]) as fetch:
+            asyncio.run(vulns_task(matches))
+
+        packages = fetch.await_args.args[0]
+        self.assertEqual(list(packages), [("requests", "2.0", PackageManager.PIP)])
+        sources = packages[("requests", "2.0", PackageManager.PIP)].sources
+        self.assertEqual(len(sources), 3)
+        self.assertEqual(sources[0][1].container.name, "web-1")
+        self.assertEqual(sources[1][1].container.name, "web-2")
+        self.assertEqual(_format_source(sources[0]), "- compose.yml (web) — container: web-1")
+        self.assertIsInstance(sources[2][0], RequirementsMatch)
+
     def test_fetch_groups_packages_by_vulnerability(self):
         packages = {
             ("first", "1", PackageManager.PIP): VulnPackage(name="first", version="1"),
