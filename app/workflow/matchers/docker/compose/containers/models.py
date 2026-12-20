@@ -3,7 +3,6 @@ from typing import Dict, List, Optional
 from pydantic import Field
 
 from integrations.docker.compose.models import DockerComposeContainer
-from integrations.docker.models import DockerContainerInspect
 
 from ...models import DockerMatchMount, DockerMatchPort
 from ....models import FileMatch
@@ -17,11 +16,6 @@ class DockerComposeContainerMatch(MatchResult):
     container: Optional[DockerComposeContainer] = Field(
         default=None,
         description="Container returned by Compose, when available",
-    )
-
-    inspect: Optional[DockerContainerInspect] = Field(
-        default=None,
-        description="Container configuration, when available",
     )
 
     environment: Dict[str, Optional[str]] = Field(

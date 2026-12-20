@@ -38,9 +38,6 @@ class ComposeContainersTests(unittest.TestCase):
         self.assertEqual([item.container.id for item in result[0].containers], ["one", "two"])
         self.assertEqual([item.container.service for item in result[0].containers], ["web", "web"])
         first = result[0].containers[0]
-        self.assertEqual(first.inspect.network.ports["80/tcp"][0].host_port, "8080")
-        self.assertFalse(first.inspect.mounts[0].writable)
-        self.assertEqual(first.inspect.config.environment, ["PASSWORD=secret"])
         self.assertEqual(first.environment["PASSWORD"], "secret")
         self.assertEqual(first.ports[0].target, 80)
         self.assertEqual(first.ports[0].published, "8080")

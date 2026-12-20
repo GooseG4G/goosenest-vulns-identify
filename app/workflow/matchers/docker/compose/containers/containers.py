@@ -211,7 +211,6 @@ class DockerComposeContainersMatcher(PackageMatcher, DockerComposeMatcher):
 
         result = DockerComposeContainerMatch(
             container=container,
-            inspect=inspect,
             environment=environment,
             mounts=mounts,
             ports=ports,
