@@ -10,7 +10,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "app"))
 
 from integrations.docker.compose import get_docker_compose
 from integrations.docker.compose.models import DockerComposePort
-from matchers.docker.compose import get_docker_compose_matcher
+from workflow.matchers.docker.compose import get_docker_compose_matcher
 
 
 class DockerComposeIntegrationTests(unittest.TestCase):

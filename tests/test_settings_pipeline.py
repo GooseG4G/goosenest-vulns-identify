@@ -10,8 +10,8 @@ import yaml
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "app"))
 
 from environment import get_app_environment
-from settings.settings import get_app_settings
-from tasks.matches.matches import matches_task
+from workflow.settings.settings import get_workflow_settings
+from workflow.tasks.matches.matches import matches_task
 
 
 class SettingsPipelineTests(unittest.TestCase):
@@ -49,12 +49,12 @@ class SettingsPipelineTests(unittest.TestCase):
             }))
 
             get_app_environment.cache_clear()
-            get_app_settings.cache_clear()
+            get_workflow_settings.cache_clear()
             self.addCleanup(get_app_environment.cache_clear)
-            self.addCleanup(get_app_settings.cache_clear)
+            self.addCleanup(get_workflow_settings.cache_clear)
 
             with patch.dict("os.environ", {"SETTINGS_PATH": str(filepath)}, clear=True):
-                settings = get_app_settings()
+                settings = get_workflow_settings()
 
             with patch("integrations.docker.compose.compose.subprocess.run", return_value=compose) as run:
                 collected = matches_task(settings.project, settings.matchers, settings.docker)

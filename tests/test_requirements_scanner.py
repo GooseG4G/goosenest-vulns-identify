@@ -9,9 +9,9 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "app"))
 
-from matchers.requirements.requirements import RequirementsMatcher
-from matchers.requirements.requirements import get_requirements_matcher
-from matchers.requirements.settings import RequirementsMatcherSettings
+from workflow.matchers.requirements.requirements import RequirementsMatcher
+from workflow.matchers.requirements.requirements import get_requirements_matcher
+from workflow.matchers.requirements.settings import RequirementsMatcherSettings
 
 
 class RequirementsMatcherTests(unittest.TestCase):

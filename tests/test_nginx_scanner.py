@@ -3,7 +3,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from app.matchers.nginx.nginx import get_nginx_matcher
+from workflow.matchers.nginx.nginx import get_nginx_matcher
 
 
 class NginxMatcherTests(unittest.TestCase):

@@ -6,7 +6,7 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "app"))
 
-from matchers.docker.image.image import get_docker_image_matcher
+from workflow.matchers.docker.image.image import get_docker_image_matcher
 
 
 class DockerImageMatcherTests(unittest.TestCase):
@@ -20,7 +20,7 @@ class DockerImageMatcherTests(unittest.TestCase):
             subprocess.CompletedProcess([], 0, stdout="busybox-1.36\n", stderr=""),
         ]
 
-        with patch("matchers.docker.image.image.subprocess.run", side_effect=processes) as run:
+        with patch("workflow.matchers.docker.image.image.subprocess.run", side_effect=processes) as run:
             result = self.matcher.exec(["debian:12"])[0]
 
         self.assertIsNone(result.error)
@@ -37,7 +37,7 @@ class DockerImageMatcherTests(unittest.TestCase):
             subprocess.CompletedProcess([], 0, stdout="", stderr=""),
         ]
 
-        with patch("matchers.docker.image.image.subprocess.run", side_effect=processes):
+        with patch("workflow.matchers.docker.image.image.subprocess.run", side_effect=processes):
             result = self.matcher.exec(["alpine:3.20"])[0]
 
         self.assertIsNone(result.error)
@@ -46,7 +46,7 @@ class DockerImageMatcherTests(unittest.TestCase):
         self.assertIsNone(result.pip.error)
 
     def test_invalid_image_is_reported_without_running_docker(self):
-        with patch("matchers.docker.image.image.subprocess.run") as run:
+        with patch("workflow.matchers.docker.image.image.subprocess.run") as run:
             result = self.matcher.exec(["invalid image"])[0]
 
         self.assertEqual(result.error.type, "ValueError")

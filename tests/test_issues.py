@@ -4,13 +4,13 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "app"))
 
-from matchers.docker.compose.models import DockerComposeMatch
-from matchers.docker.dockerfile.models import DockerfileMatch
-from matchers.requirements.models import RequirementsMatch
-from tasks.matches.models import MatchesTaskResult, DockerCollect
-from tasks.versions.packages import package_versions_task
-from tasks.versions.images import image_versions_task
-from tasks.report.report import report_task
+from workflow.matchers.docker.compose.models import DockerComposeMatch
+from workflow.matchers.docker.dockerfile.models import DockerfileMatch
+from workflow.matchers.requirements.models import RequirementsMatch
+from workflow.tasks.matches.models import MatchesTaskResult, DockerCollect
+from workflow.tasks.versions.packages import package_versions_task
+from workflow.tasks.versions.images import image_versions_task
+from workflow.tasks.reports.reports import report_task
 
 
 class IssueTests(unittest.TestCase):

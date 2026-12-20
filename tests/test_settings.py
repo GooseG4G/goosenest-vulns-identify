@@ -9,12 +9,12 @@ from pydantic import ValidationError
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "app"))
 
 from environment import get_app_environment
-from app.settings.settings import Settings, get_app_settings
+from workflow.settings.settings import WorkflowSettings, get_workflow_settings
 
 
 class IssuesEnvironmentSettingsTests(unittest.TestCase):
     def test_matcher_short_list_and_full_form(self):
-        settings = Settings.model_validate({
+        settings = WorkflowSettings.model_validate({
             "project": ".",
             "matchers": {
                 "docker": {"dockerfile": ["Containerfile"]},
@@ -31,7 +31,7 @@ class IssuesEnvironmentSettingsTests(unittest.TestCase):
         self.assertEqual(settings.matchers.secrets.content.ignore, [".env"])
 
     def test_git_and_secret_file_settings(self):
-        settings = Settings.model_validate({
+        settings = WorkflowSettings.model_validate({
             "project": {"root": ".", "branch": "main"},
             "tasks": {"services": {
                 "web": {"secrets": {"mounts": ["secrets/db_password"]}},
@@ -44,7 +44,7 @@ class IssuesEnvironmentSettingsTests(unittest.TestCase):
         self.assertEqual(settings.tasks.services["db"].secrets.mounts, ["secrets/db_password"])
 
     def test_empty_service_settings(self):
-        settings = Settings.model_validate({
+        settings = WorkflowSettings.model_validate({
             "project": ".",
             "tasks": {"services": {"db": None}},
         })
@@ -64,7 +64,7 @@ class IssuesEnvironmentSettingsTests(unittest.TestCase):
 
         for values, docker_binary, git_binary in cases:
             with self.subTest(values=values):
-                settings = Settings.model_validate({"project": ".", **values})
+                settings = WorkflowSettings.model_validate({"project": ".", **values})
                 self.assertEqual(settings.docker.binary, docker_binary)
                 self.assertEqual(settings.git.binary, git_binary)
                 self.assertIsNone(settings.project.branch)
@@ -78,12 +78,12 @@ class IssuesEnvironmentSettingsTests(unittest.TestCase):
             )
 
             get_app_environment.cache_clear()
-            get_app_settings.cache_clear()
+            get_workflow_settings.cache_clear()
             self.addCleanup(get_app_environment.cache_clear)
-            self.addCleanup(get_app_settings.cache_clear)
+            self.addCleanup(get_workflow_settings.cache_clear)
 
             with patch.dict("os.environ", {"SETTINGS_PATH": str(filepath)}, clear=True):
-                settings = get_app_settings()
+                settings = get_workflow_settings()
 
             self.assertEqual(settings.project.root, Path("example"))
             self.assertEqual(settings.tasks.services["web"].ports, [80, 443])

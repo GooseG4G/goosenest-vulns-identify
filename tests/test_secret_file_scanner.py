@@ -2,7 +2,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from app.matchers.secrets.files.files import get_secret_file_matcher
+from workflow.matchers.secrets.files.files import get_secret_file_matcher
 
 
 class SecretFileMatcherTests(unittest.TestCase):

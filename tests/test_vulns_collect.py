@@ -7,16 +7,16 @@ from unittest.mock import AsyncMock, Mock, patch
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "app"))
 
 from integrations.osv.query.models import OsvQueryResponse
-from matchers.packages.enums import PackageManager
-from matchers.docker.dockerfile.models import DockerfileRun, DockerfileMatch
-from matchers.docker.image.models import DockerImageMatch
-from matchers.docker.models import DockerImage
-from matchers.packages.declarations.models import PackageDeclarationMatch
-from matchers.requirements.models import RequirementsMatch
-from tasks.matches.models import MatchesTaskResult, DockerCollect
-from tasks.vulns.models import VulnPackage
-from tasks.sources.packages.models import DockerfilePackageSource, DockerImagePackageSource, RequirementsPackageSource
-from tasks.vulns.vulns import _collect_docker_packages, _collect_requirement_packages, _fetch_osv_vulns, vulns_task
+from workflow.matchers.packages.enums import PackageManager
+from workflow.matchers.docker.dockerfile.models import DockerfileRun, DockerfileMatch
+from workflow.matchers.docker.image.models import DockerImageMatch
+from workflow.matchers.docker.models import DockerImage
+from workflow.matchers.packages.declarations.models import PackageDeclarationMatch
+from workflow.matchers.requirements.models import RequirementsMatch
+from workflow.tasks.matches.models import MatchesTaskResult, DockerCollect
+from workflow.tasks.vulns.models import VulnPackage
+from workflow.sources.packages.models import DockerfilePackageSource, DockerImagePackageSource, RequirementsPackageSource
+from workflow.tasks.vulns.vulns import _collect_docker_packages, _collect_requirement_packages, _fetch_osv_vulns, vulns_task
 
 
 class VulnsCollectTests(unittest.TestCase):
@@ -31,8 +31,8 @@ class VulnsCollectTests(unittest.TestCase):
         client = Mock()
         client.get = AsyncMock(return_value=detail)
 
-        with patch('tasks.vulns.vulns._fetch_osv_queries', new_callable=AsyncMock, return_value=responses):
-            with patch('tasks.vulns.vulns.get_osv_client', return_value=client):
+        with patch('workflow.tasks.vulns.vulns._fetch_osv_queries', new_callable=AsyncMock, return_value=responses):
+            with patch('workflow.tasks.vulns.vulns.get_osv_client', return_value=client):
                 results = asyncio.run(_fetch_osv_vulns(packages))
 
         self.assertEqual(len(results), 1)
@@ -56,7 +56,7 @@ class VulnsCollectTests(unittest.TestCase):
         self.assertIn(("requests", "2.0", PackageManager.APT), docker_packages)
 
         collected = MatchesTaskResult(project=Path('.'), requirements=requirements, docker=docker)
-        with patch('tasks.vulns.vulns._fetch_osv_vulns', new_callable=AsyncMock, return_value={}) as get_vulns:
+        with patch('workflow.tasks.vulns.vulns._fetch_osv_vulns', new_callable=AsyncMock, return_value={}) as get_vulns:
             asyncio.run(vulns_task(collected))
         queries = get_vulns.await_args.args[0]
         self.assertEqual(len(queries), 2)

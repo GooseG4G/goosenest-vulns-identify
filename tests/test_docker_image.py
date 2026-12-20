@@ -4,8 +4,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "app"))
 
-from matchers.docker.models import DockerImage
-from matchers.docker.compose.models import DockerComposeConfig
+from workflow.matchers.docker.models import DockerImage
+from workflow.matchers.docker.compose.models import DockerComposeConfig
 
 
 class DockerImageTests(unittest.TestCase):

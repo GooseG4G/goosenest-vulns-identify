@@ -5,13 +5,13 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "app"))
 
-from matchers.docker.compose.models import DockerComposeMatch
-from tasks.matches.models import MatchesTaskResult, DockerCollect
-from tasks.report import report_task
-from tasks.secrets.models import SecretsTaskResult
-from tasks.services import services_task
+from workflow.matchers.docker.compose.models import DockerComposeMatch
+from workflow.tasks.matches.models import MatchesTaskResult, DockerCollect
+from workflow.tasks.reports import report_task
+from workflow.tasks.secrets.models import SecretsTaskResult
+from workflow.tasks.services import services_task
 from pydantic import TypeAdapter
-from tasks.services.settings import ServiceTaskSettings
+from workflow.tasks.services.settings import ServiceTaskSettings
 
 service_settings_adapter = TypeAdapter(dict[str, ServiceTaskSettings])
 

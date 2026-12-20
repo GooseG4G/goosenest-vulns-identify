@@ -6,8 +6,8 @@ from tempfile import TemporaryDirectory
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "app"))
 
-from matchers.docker.dockerfile.dockerfile import get_dockerfile_matcher
-from matchers.docker.dockerfile.settings import DockerfileMatcherSettings
+from workflow.matchers.docker.dockerfile.dockerfile import get_dockerfile_matcher
+from workflow.matchers.docker.dockerfile.settings import DockerfileMatcherSettings
 
 
 class DockerfileMatcherTests(unittest.TestCase):

@@ -4,7 +4,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from app.matchers.secrets.content.content import get_secret_content_matcher
+from workflow.matchers.secrets.content.content import get_secret_content_matcher
 
 
 class SecretsMatcherTests(unittest.TestCase):
@@ -43,7 +43,7 @@ class SecretsMatcherTests(unittest.TestCase):
             (root / "config.txt").write_text("example\n", encoding="utf-8")
             finding = SimpleNamespace(line_number=1, type="AWS Access Key")
 
-            with patch("app.matchers.secrets.content.content.SecretsCollection") as collection:
+            with patch("workflow.matchers.secrets.content.content.SecretsCollection") as collection:
                 collection.return_value.__iter__.return_value = iter([("config.txt", finding)])
                 results = get_secret_content_matcher().exec(root)
 

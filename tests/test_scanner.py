@@ -2,7 +2,7 @@ import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from app.matchers import Matcher
+from workflow.matchers import Matcher
 
 
 class MatcherTests(unittest.TestCase):

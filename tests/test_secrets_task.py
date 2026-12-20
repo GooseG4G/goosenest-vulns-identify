@@ -4,12 +4,12 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "app"))
 
-from matchers.docker.compose.models import DockerComposeMatch
-from matchers.secrets.content.models import SecretContentMatch, SecretsContentMatch
-from matchers.secrets.files.models import SecretFileMatch
-from tasks.matches.models import MatchesTaskResult, DockerCollect, SecretCollect
-from tasks.secrets import secrets_task
-from tasks.secrets.settings import SecretsTaskSettingsEnvironment
+from workflow.matchers.docker.compose.models import DockerComposeMatch
+from workflow.matchers.secrets.content.models import SecretContentMatch, SecretsContentMatch
+from workflow.matchers.secrets.files.models import SecretFileMatch
+from workflow.tasks.matches.models import MatchesTaskResult, DockerCollect, SecretCollect
+from workflow.tasks.secrets import secrets_task
+from workflow.tasks.secrets.settings import SecretsTaskSettingsEnvironment
 
 
 class SecretsTaskTests(unittest.TestCase):

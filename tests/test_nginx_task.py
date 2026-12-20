@@ -5,11 +5,11 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "app"))
 
-from matchers.docker.compose.models import DockerComposeMatch
-from matchers.nginx import get_nginx_matcher
-from tasks.matches.models import MatchesTaskResult, DockerCollect
-from tasks.nginx import nginx_task
-from tasks.report import report_task
+from workflow.matchers.docker.compose.models import DockerComposeMatch
+from workflow.matchers.nginx import get_nginx_matcher
+from workflow.tasks.matches.models import MatchesTaskResult, DockerCollect
+from workflow.tasks.nginx import nginx_task
+from workflow.tasks.reports import report_task
 
 
 class NginxTaskTests(unittest.TestCase):
