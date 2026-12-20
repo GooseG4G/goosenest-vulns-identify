@@ -1,7 +1,8 @@
 from typing import Dict, List, Optional
 from pydantic import BaseModel, Field, field_validator
 
-from ..enums import DockerPortProtocol, DockerVolumeType
+from ..enums import DockerPortProtocol, DockerMountType
+from ..models import DockerContainer
 
 __all__ = [
     "DockerComposeBuild",
@@ -31,7 +32,7 @@ class DockerComposeBuild(BaseModel):
 
 
 class DockerComposeVolume(BaseModel):
-    type: DockerVolumeType = Field(
+    type: DockerMountType = Field(
         ...,
         description="Normalized mount type",
     )
@@ -132,13 +133,7 @@ class DockerComposeConfig(BaseModel):
     )
 
 
-class DockerComposeContainer(BaseModel):
-    id: str = Field(
-        ...,
-        alias="ID",
-        description="Container identifier",
-    )
-
+class DockerComposeContainer(DockerContainer):
     name: str = Field(
         ...,
         alias="Name",
@@ -155,10 +150,4 @@ class DockerComposeContainer(BaseModel):
         ...,
         alias="Service",
         description="Compose service name",
-    )
-
-    state: str = Field(
-        ...,
-        alias="State",
-        description="Container state",
     )

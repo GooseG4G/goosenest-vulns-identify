@@ -1,9 +1,13 @@
-from enum import Enum
+from enum import StrEnum
 
-__all__ = ["DockerVolumeType", "DockerPortProtocol"]
+__all__ = [
+    "DockerMountType",
+    "DockerPortProtocol",
+    "DockerContainerState",
+]
 
 
-class DockerVolumeType(str, Enum):
+class DockerMountType(StrEnum):
     BIND = "bind"
     VOLUME = "volume"
     TMPFS = "tmpfs"
@@ -12,7 +16,17 @@ class DockerVolumeType(str, Enum):
     CLUSTER = "cluster"
 
 
-class DockerPortProtocol(str, Enum):
+class DockerPortProtocol(StrEnum):
     TCP = "tcp"
     UDP = "udp"
     SCTP = "sctp"
+
+
+class DockerContainerState(StrEnum):
+    CREATED = "created"
+    RESTARTING = "restarting"
+    RUNNING = "running"
+    REMOVING = "removing"
+    PAUSED = "paused"
+    EXITED = "exited"
+    DEAD = "dead"
