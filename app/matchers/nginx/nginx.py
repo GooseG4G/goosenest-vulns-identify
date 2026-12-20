@@ -3,13 +3,14 @@ from typing import List, Optional
 
 import crossplane
 
-from .crossplane.enums import CrossplaneStatus
-from .crossplane.models import CrossplaneResult
 from .models import NginxMatch
 from .settings import NginxMatcherSettings
 
 from ..models import MatchError
 from .. import Matcher
+
+from integrations.crossplane.enums import CrossplaneStatus
+from integrations.crossplane.models import CrossplaneResult
 
 __all__ = ["NginxMatcher", "get_nginx_matcher"]
 
