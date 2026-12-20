@@ -1,13 +1,13 @@
 """Сканирование установленных пакетов в Docker-образах."""
 
-from .image import get_docker_image_matcher
+from .images import get_docker_images_matcher
 from .models import (
     DockerImageMatch,
 )
-from .image import DockerImageMatcher
+from .images import DockerImagesMatcher
 
 __all__ = [
     "DockerImageMatch",
-    "DockerImageMatcher",
-    "get_docker_image_matcher",
+    "DockerImagesMatcher",
+    "get_docker_images_matcher",
 ]

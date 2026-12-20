@@ -4,7 +4,6 @@ from typing import Iterator, List
 from .models import PackageVersionResult
 from .types import DockerfilePackageItem, PackageVersionSourcesByKey, RequirementItem
 
-from ....sources.packages.models import DockerfilePackageSource, RequirementsPackageSource
 from ...matches.models import MatchesTaskResult
 
 from workflow.matchers.docker.dockerfile.models import DockerfileMatch
@@ -43,11 +42,7 @@ def _collect_requirement_sources(
 
         key = (package_match.name, PackageManager.PIP)
 
-        source = RequirementsPackageSource(
-            reference=package_match.reference,
-            path=requirements_match.path,
-            line=package_match.line,
-        )
+        source = (requirements_match, package_match)
 
         sources[key].append(source)
 
@@ -99,12 +94,7 @@ def _collect_dockerfile_package_sources(
 
         key = (package_match.name, manager)
         
-        source = DockerfilePackageSource(
-            reference=package_match.reference,
-            path=dockerfile_match.path,
-            line=dockerfile_run.line,
-            manager=manager,
-        )
+        source = (dockerfile_match, dockerfile_run, package_match)
 
         sources[key].append(source)
 

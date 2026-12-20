@@ -18,7 +18,7 @@ class NginxMatcherTests(unittest.TestCase):
             )
             (config / "ignored.conf").write_text("server {}", encoding="utf-8")
 
-            results = get_nginx_matcher().exec(root, ignore=["ignored*"])
+            results = get_nginx_matcher()(root, ignore=["ignored*"])
 
             self.assertEqual(len(results), 1)
             self.assertIsNone(results[0].error)
@@ -34,7 +34,7 @@ class NginxMatcherTests(unittest.TestCase):
             (root / "nginx").mkdir()
             (root / "nginx" / "nginx.conf").write_text("server {", encoding="utf-8")
 
-            results = get_nginx_matcher().exec(root)
+            results = get_nginx_matcher()(root)
 
             self.assertEqual(len(results), 1)
             self.assertIsNotNone(results[0].error)

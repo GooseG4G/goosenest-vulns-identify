@@ -3,7 +3,7 @@ from pathlib import Path
 from typing import List, Optional, Set
 from pydantic import BaseModel, Field
 
-from integrations.docker.compose.models import DockerComposePort
+from workflow.matchers.docker.models import DockerMatchPort
 
 __all__ = [
     "ServiceTaskSecrets",
@@ -51,7 +51,7 @@ class ServiceTaskCompose(BaseModel):
         description="Path to the Compose file",
     )
 
-    ports: List[DockerComposePort] = Field(
+    ports: List[DockerMatchPort] = Field(
         default_factory=list,
         description="Published ports not allowed for the service",
     )

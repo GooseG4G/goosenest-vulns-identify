@@ -8,14 +8,13 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "app"))
 
 from integrations.osv.query.models import OsvQueryResponse
 from workflow.matchers.packages.enums import PackageManager
-from workflow.matchers.docker.dockerfile.models import DockerfileRun, DockerfileMatch
-from workflow.matchers.docker.image.models import DockerImageMatch
-from workflow.matchers.docker.models import DockerImage
+from workflow.matchers.docker.dockerfile.models import DockerfileRunMatch, DockerfileMatch
+from workflow.matchers.docker.images.models import DockerImageMatch
+from workflow.matchers.docker.models import DockerMatchImage
 from workflow.matchers.packages.declarations.models import PackageDeclarationMatch
 from workflow.matchers.requirements.models import RequirementsMatch
 from workflow.tasks.matches.models import MatchesTaskResult, DockerCollect
 from workflow.tasks.vulns.models import VulnPackage
-from workflow.sources.packages.models import DockerfilePackageSource, DockerImagePackageSource, RequirementsPackageSource
 from workflow.tasks.vulns.vulns import _collect_docker_packages, _collect_requirement_packages, _fetch_osv_vulns, vulns_task
 
 
@@ -43,16 +42,16 @@ class VulnsCollectTests(unittest.TestCase):
     def test_same_package_preserves_sources_and_distinguishes_ecosystem(self):
         package = PackageDeclarationMatch(name="requests", version="2.0", reference="requests==2.0", line=4)
         requirements = [RequirementsMatch(path="requirements.txt", packages=[package, PackageDeclarationMatch(name="missing")])]
-        run = DockerfileRun(line=7, pip={"packages": [package]}, apt={"packages": [package]})
-        image = DockerImageMatch(image=DockerImage.model_validate("python:3"), pip={"packages": [{"name": "requests", "version": "2.0"}]})
+        run = DockerfileRunMatch(line=7, pip={"packages": [package]}, apt={"packages": [package]})
+        image = DockerImageMatch(image=DockerMatchImage.model_validate("python:3"), pip={"packages": [{"name": "requests", "version": "2.0"}]})
         docker = DockerCollect(dockerfiles=[DockerfileMatch(path="Dockerfile", runs=[run])], images=[image])
         key = ("requests", "2.0", PackageManager.PIP)
         requirement_packages = _collect_requirement_packages(requirements)
         docker_packages = _collect_docker_packages(docker)
         self.assertEqual(list(requirement_packages), [key])
-        self.assertIsInstance(requirement_packages[key].sources[0], RequirementsPackageSource)
-        self.assertEqual([type(source) for source in docker_packages[key].sources], [DockerImagePackageSource, DockerfilePackageSource])
-        self.assertEqual(docker_packages[key].sources[1].line, 7)
+        self.assertIsInstance(requirement_packages[key].sources[0][0], RequirementsMatch)
+        self.assertEqual([type(source[0]) for source in docker_packages[key].sources], [DockerImageMatch, DockerfileMatch])
+        self.assertEqual(docker_packages[key].sources[1][1].line, 7)
         self.assertIn(("requests", "2.0", PackageManager.APT), docker_packages)
 
         collected = MatchesTaskResult(project=Path('.'), requirements=requirements, docker=docker)

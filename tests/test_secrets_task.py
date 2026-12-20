@@ -4,8 +4,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "app"))
 
-from workflow.matchers.docker.compose.models import DockerComposeMatch
-from workflow.matchers.secrets.content.models import SecretContentMatch, SecretsContentMatch
+from workflow.matchers.docker.compose.config.models import DockerComposeConfigMatch
+from workflow.matchers.secrets.content.models import SecretMatchContent, SecretsContentMatch
 from workflow.matchers.secrets.files.models import SecretFileMatch
 from workflow.tasks.matches.models import MatchesTaskResult, DockerCollect, SecretCollect
 from workflow.tasks.secrets import secrets_task
@@ -14,16 +14,16 @@ from workflow.tasks.secrets.settings import SecretsTaskSettingsEnvironment
 
 class SecretsTaskTests(unittest.TestCase):
     def test_collects_names_and_files_with_matching_content(self):
-        compose = DockerComposeMatch(config={"services": {
+        compose = DockerComposeConfigMatch(services={
             "web": {"environment": {"DB_PASSWORD": "value", "PASSWORD_FILE": "file"}},
             "worker": {"environment": {"DB_PASSWORD": "value", "API_TOKEN": "value"}},
-        }})
+        })
         collected = MatchesTaskResult(
             project=Path("."),
             docker=DockerCollect(compose=[compose]),
             secrets=SecretCollect(
                 files=[SecretFileMatch(path="secret.key"), SecretFileMatch(path="empty.key")],
-                content=[SecretsContentMatch(path="secret.key", matches=[SecretContentMatch(line=1)])],
+                content=[SecretsContentMatch(path="secret.key", matches=[SecretMatchContent(line=1)])],
             ),
         )
         settings = SecretsTaskSettingsEnvironment(

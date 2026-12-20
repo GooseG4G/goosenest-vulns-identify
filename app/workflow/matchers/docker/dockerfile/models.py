@@ -2,21 +2,21 @@ from typing import List, Optional
 
 from pydantic import Field
 
-from ..models import DockerImage
+from ..models import DockerMatchImage
 
-from ...files.models import FileMatch
-from ...lines.models import LineMatch
+from ...models import FileMatch
+from ...models import LineMatch
 
 from ...packages.declarations.models import PackageDeclarationsMatch
 
 __all__ = [
-    "DockerfileStage",
-    "DockerfileRun",
+    "DockerfileStageMatch",
+    "DockerfileRunMatch",
     "DockerfileMatch",
 ]
 
 
-class DockerfileStage(LineMatch):
+class DockerfileStageMatch(LineMatch):
     reference: Optional[str] = Field(
         default=None,
         description="Original FROM instruction",
@@ -27,13 +27,13 @@ class DockerfileStage(LineMatch):
         description="Stage alias declared with AS",
     )
 
-    image: Optional[DockerImage] = Field(
+    image: Optional[DockerMatchImage] = Field(
         default=None,
         description="Parsed reference syntax without resolving stage aliases; absent for scratch and variables",
     )
 
 
-class DockerfileRun(LineMatch):
+class DockerfileRunMatch(LineMatch):
     reference: Optional[str] = Field(
         default=None,
         description="Original RUN instruction",
@@ -51,12 +51,12 @@ class DockerfileRun(LineMatch):
 
 
 class DockerfileMatch(FileMatch):
-    stages: List[DockerfileStage] = Field(
+    stages: List[DockerfileStageMatch] = Field(
         default_factory=list,
         description="Build stages in declaration order",
     )
 
-    runs: List[DockerfileRun] = Field(
+    runs: List[DockerfileRunMatch] = Field(
         default_factory=list,
         description="RUN instructions in declaration order",
     )

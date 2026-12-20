@@ -1,8 +1,8 @@
-from typing import List
+from typing import List, Tuple
 
 from pydantic import BaseModel, Field
 
-from ....sources.images.types import ImageSource
+from workflow.matchers.models import MatchResult
 
 __all__ = ["ImageVersionResult"]
 
@@ -13,7 +13,7 @@ class ImageVersionResult(BaseModel):
         description="Image name",
     )
 
-    sources: List[ImageSource] = Field(
+    sources: List[Tuple[MatchResult, ...]] = Field(
         default_factory=list,
         description="Sources with unpinned image declarations",
     )

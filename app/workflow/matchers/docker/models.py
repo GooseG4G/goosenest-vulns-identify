@@ -1,19 +1,18 @@
 import re
+
 from typing import Any, ClassVar, Optional, Pattern
 from pydantic import BaseModel, Field, model_validator
-from ..models import MatchError, MatchResult
 
-from .enums import DockerPortProtocol, DockerVolumeType
+from integrations.docker.enums import DockerPortProtocol, DockerMountType
 
 __all__ = [
-    "MatchError",
-    "DockerImage",
-    "DockerVolume",
-    "DockerPort",
+    "DockerMatchImage",
+    "DockerMatchPort",
+    "DockerMatchMount",
 ]
 
 
-class DockerImage(MatchResult):
+class DockerMatchImage(BaseModel):
     _validation_pattern: ClassVar[Pattern[str]] = re.compile(
         r"^(?:(?P<registry>(?=(?:[^/]*[.:][^/]*|localhost)/)[^/]+)/)?"
         r"(?:(?P<namespace>.+)/)?"
@@ -62,17 +61,7 @@ class DockerImage(MatchResult):
         matches = pattern.fullmatch(values)
 
         if matches is None:
-            error = MatchError(
-                type="ValueError",
-                message="Invalid image reference",
-            )
-
-            data = {
-                "reference": values,
-                "error": error,
-            }
-
-            return data
+            raise ValueError("Invalid image reference")
 
         data = {
             "reference": values,
@@ -82,8 +71,30 @@ class DockerImage(MatchResult):
         return data
 
 
-class DockerVolume(BaseModel):
-    type: DockerVolumeType = Field(
+class DockerMatchPort(BaseModel):
+    target: int = Field(
+        ...,
+        description="Container port",
+    )
+
+    published: Optional[str] = Field(
+        default=None,
+        description="Published host port or range, when available",
+    )
+
+    host_ip: Optional[str] = Field(
+        default=None,
+        description="Host binding address, when available",
+    )
+
+    protocol: Optional[DockerPortProtocol] = Field(
+        default=None,
+        description="Transport protocol, when available",
+    )
+
+
+class DockerMatchMount(BaseModel):
+    type: DockerMountType = Field(
         ...,
         description="Mount type",
     )
@@ -101,30 +112,4 @@ class DockerVolume(BaseModel):
     read_only: bool = Field(
         default=False,
         description="Whether the mount is read-only",
-    )
-
-
-class DockerPort(BaseModel):
-    target: int = Field(
-        ...,
-        ge=1,
-        le=65535,
-        description="Port inside the container",
-    )
-
-    published: Optional[int] = Field(
-        default=None,
-        ge=1,
-        le=65535,
-        description="Published port on the host, when explicitly specified",
-    )
-
-    host_ip: Optional[str] = Field(
-        default=None,
-        description="Host address used to bind the published port",
-    )
-
-    protocol: Optional[DockerPortProtocol] = Field(
-        default=None,
-        description="Explicit transport protocol; Docker defaults to TCP when omitted",
     )

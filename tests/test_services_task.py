@@ -5,7 +5,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "app"))
 
-from workflow.matchers.docker.compose.models import DockerComposeMatch
+from workflow.matchers.docker.compose.config.models import DockerComposeConfigMatch
 from workflow.tasks.matches.models import MatchesTaskResult, DockerCollect
 from workflow.tasks.reports import report_task
 from workflow.tasks.secrets.models import SecretsTaskResult
@@ -19,9 +19,9 @@ service_settings_adapter = TypeAdapter(dict[str, ServiceTaskSettings])
 class ServicesTaskTests(unittest.TestCase):
     def test_automatic_published_port_is_not_allowed_by_default(self):
         root = Path(".").resolve()
-        compose = DockerComposeMatch(config={"services": {"web": {"ports": [
+        compose = DockerComposeConfigMatch(services={"web": {"ports": [
             {"target": 80, "published": "0"},
-        ]}}})
+        ]}})
         collected = MatchesTaskResult(project=root, docker=DockerCollect(compose=[compose]))
 
         result = services_task(collected, SecretsTaskResult(), service_settings_adapter.validate_python({"web": None}))
@@ -30,9 +30,9 @@ class ServicesTaskTests(unittest.TestCase):
 
     def test_single_published_port(self):
         root = Path(".").resolve()
-        compose = DockerComposeMatch(config={"services": {"web": {"ports": [
+        compose = DockerComposeConfigMatch(services={"web": {"ports": [
             {"target": 80, "published": "8080"},
-        ]}}})
+        ]}})
         collected = MatchesTaskResult(project=root, docker=DockerCollect(compose=[compose]))
 
         result = services_task(collected, SecretsTaskResult(), service_settings_adapter.validate_python({"web": None}))
@@ -43,8 +43,7 @@ class ServicesTaskTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             secret = root / "secrets" / "db_password"
-            compose = DockerComposeMatch(path=root / "docker-compose.yml", config={
-                "services": {
+            compose = DockerComposeConfigMatch(path=root / "docker-compose.yml", services={
                     "web": {
                         "environment": {"DB_PASSWORD": "value", "API_TOKEN": "value"},
                         "ports": [{"target": 80, "published": "80-81"}],
@@ -53,8 +52,7 @@ class ServicesTaskTests(unittest.TestCase):
                             "target": "/run/secrets", "read_only": False,
                         }],
                     },
-                },
-            })
+                })
             collected = MatchesTaskResult(project=root, docker=DockerCollect(compose=[compose]))
             secrets = SecretsTaskResult(
                 environment={"DB_PASSWORD", "API_TOKEN"},
@@ -80,9 +78,9 @@ class ServicesTaskTests(unittest.TestCase):
     def test_unallowed_read_only_secret_mount(self):
         root = Path(".").resolve()
         secret = root / "secret.key"
-        compose = DockerComposeMatch(config={"services": {"web": {"volumes": [{
+        compose = DockerComposeConfigMatch(services={"web": {"volumes": [{
             "type": "bind", "source": str(secret), "target": "/secret", "read_only": True,
-        }]}}})
+        }]}})
         collected = MatchesTaskResult(project=root, docker=DockerCollect(compose=[compose]))
 
         result = services_task(collected, SecretsTaskResult(files={secret}), service_settings_adapter.validate_python({"web": None}))
@@ -93,9 +91,9 @@ class ServicesTaskTests(unittest.TestCase):
     def test_unallowed_writable_secret_reports_both_findings(self):
         root = Path(".").resolve()
         secret = root / "secret.key"
-        compose = DockerComposeMatch(config={"services": {"web": {"volumes": [{
+        compose = DockerComposeConfigMatch(services={"web": {"volumes": [{
             "type": "bind", "source": str(secret), "target": "/secret", "read_only": False,
-        }]}}})
+        }]}})
         collected = MatchesTaskResult(project=root, docker=DockerCollect(compose=[compose]))
 
         result = services_task(collected, SecretsTaskResult(files={secret}), service_settings_adapter.validate_python({"web": None}))
@@ -111,9 +109,9 @@ class ServicesTaskTests(unittest.TestCase):
     def test_allowed_read_only_secret_has_no_findings(self):
         root = Path(".").resolve()
         secret = root / "secret.key"
-        compose = DockerComposeMatch(config={"services": {"web": {"volumes": [{
+        compose = DockerComposeConfigMatch(services={"web": {"volumes": [{
             "type": "bind", "source": str(secret), "target": "/secret", "read_only": True,
-        }]}}})
+        }]}})
         collected = MatchesTaskResult(project=root, docker=DockerCollect(compose=[compose]))
         settings = service_settings_adapter.validate_python({"web": {"secrets": {"mounts": ["secret.key"]}}})
 
@@ -124,9 +122,9 @@ class ServicesTaskTests(unittest.TestCase):
         self.assertEqual(service.secrets.permissions.mounts, set())
 
     def test_service_not_in_settings_is_skipped(self):
-        compose = DockerComposeMatch(config={"services": {"web": {"ports": [
+        compose = DockerComposeConfigMatch(services={"web": {"ports": [
             {"target": 80, "published": "8080"},
-        ]}}})
+        ]}})
         collected = MatchesTaskResult(project=Path("."), docker=DockerCollect(compose=[compose]))
         settings = service_settings_adapter.validate_python({"db": None})
 
@@ -136,13 +134,13 @@ class ServicesTaskTests(unittest.TestCase):
 
     def test_configured_service_collects_each_compose(self):
         compose_files = [
-            DockerComposeMatch(path="first.yml", config={"services": {
+            DockerComposeConfigMatch(path="first.yml", services={
                 "web": {"ports": [{"target": 80, "published": "8080"}]},
                 "other": {"ports": [{"target": 80, "published": "9999"}]},
-            }}),
-            DockerComposeMatch(path="second.yml", config={"services": {
+            }),
+            DockerComposeConfigMatch(path="second.yml", services={
                 "web": {"ports": [{"target": 80, "published": "8081"}]},
-            }}),
+            }),
         ]
         collected = MatchesTaskResult(project=Path("."), docker=DockerCollect(compose=compose_files))
         settings = service_settings_adapter.validate_python({"web": None, "missing": None})

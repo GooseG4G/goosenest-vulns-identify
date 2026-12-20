@@ -1,22 +1,22 @@
 from typing import DefaultDict, List, Tuple, TypeAlias
 
-from ....sources.images.types import ImageSource
+from workflow.matchers.models import MatchResult
 
-from workflow.matchers.docker.compose.models import DockerComposeMatch, DockerComposeService
-from workflow.matchers.docker.dockerfile.models import DockerfileMatch, DockerfileStage
+from workflow.matchers.docker.compose.config.models import DockerComposeConfigMatch, DockerComposeServiceMatch
+from workflow.matchers.docker.dockerfile.models import DockerfileMatch, DockerfileStageMatch
 
 ImageVersionSourcesByName: TypeAlias = DefaultDict[
     str, 
-    List[ImageSource],
+    List[Tuple[MatchResult, ...]],
 ]
 
 DockerfileStageItem: TypeAlias = Tuple[
-    DockerfileStage,
+    DockerfileStageMatch,
     DockerfileMatch,
 ]
 
 ComposeServiceItem: TypeAlias = Tuple[
     str,
-    DockerComposeService,
-    DockerComposeMatch,
+    DockerComposeServiceMatch,
+    DockerComposeConfigMatch,
 ]

@@ -3,9 +3,9 @@ from typing import List
 
 from pydantic import BaseModel, Field
 
-from workflow.matchers.docker.compose.models import DockerComposeMatch
+from workflow.matchers.docker.compose.config.models import DockerComposeConfigMatch
 from workflow.matchers.docker.dockerfile.models import DockerfileMatch
-from workflow.matchers.docker.image.models import DockerImageMatch
+from workflow.matchers.docker.images.models import DockerImageMatch
 from workflow.matchers.requirements.models import RequirementsMatch
 from workflow.matchers.nginx.models import NginxMatch
 from workflow.matchers.environment.models import EnvironmentMatch
@@ -16,7 +16,7 @@ __all__ = ["DockerCollect", "SecretCollect", "MatchesTaskResult"]
 
 
 class DockerCollect(BaseModel):
-    compose: List[DockerComposeMatch] = Field(
+    compose: List[DockerComposeConfigMatch] = Field(
         default_factory=list,
         description="Docker Compose scan results",
     )

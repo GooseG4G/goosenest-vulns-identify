@@ -3,7 +3,7 @@ from __future__ import annotations
 from typing import List, Optional
 from pydantic import BaseModel, ConfigDict, Field
 
-from ..files.models import FileMatch
+from ..models import FileMatch
 
 __all__ = [
     "NginxNode",

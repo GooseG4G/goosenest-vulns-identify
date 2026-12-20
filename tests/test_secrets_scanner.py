@@ -18,7 +18,7 @@ class SecretsMatcherTests(unittest.TestCase):
             (root / "excluded.py").write_text("PASSWORD='other-value'\n", encoding="utf-8")
             (root / ".env").write_text("PASSWORD=env-value\n", encoding="utf-8")
 
-            results = get_secret_content_matcher().exec(root, ignore=["excluded.py"])
+            results = get_secret_content_matcher()(root, ignore=["excluded.py"])
 
             self.assertEqual(len(results), 1)
             self.assertEqual(results[0].path.name, "app.py")
@@ -32,7 +32,7 @@ class SecretsMatcherTests(unittest.TestCase):
             (root / "config.yaml").write_text("PASSWORD: config.password\n", encoding="utf-8")
             (root / "app.py").write_text("PASSWORD = config.password\n", encoding="utf-8")
 
-            results = get_secret_content_matcher().exec(root)
+            results = get_secret_content_matcher()(root)
 
             self.assertEqual([result.path.name for result in results], ["config.yaml"])
             self.assertEqual(results[0].matches[0].reference, "PASSWORD: config.password")
@@ -45,7 +45,7 @@ class SecretsMatcherTests(unittest.TestCase):
 
             with patch("workflow.matchers.secrets.content.content.SecretsCollection") as collection:
                 collection.return_value.__iter__.return_value = iter([("config.txt", finding)])
-                results = get_secret_content_matcher().exec(root)
+                results = get_secret_content_matcher()(root)
 
             self.assertIsNone(results[0].matches[0].type)
 
@@ -57,7 +57,7 @@ class SecretsMatcherTests(unittest.TestCase):
                 encoding="utf-8",
             )
 
-            results = get_secret_content_matcher().exec(root)
+            results = get_secret_content_matcher()(root)
 
             self.assertEqual(len(results[0].matches), 1)
             self.assertEqual(results[0].matches[0].line, 1)
@@ -67,7 +67,7 @@ class SecretsMatcherTests(unittest.TestCase):
             root = Path(directory)
             (root / "config.txt").touch()
             with patch.object(Path, "open", side_effect=PermissionError("denied")):
-                results = get_secret_content_matcher().exec(root)
+                results = get_secret_content_matcher()(root)
             self.assertEqual(results[0].error.type, "PermissionError")
 
 

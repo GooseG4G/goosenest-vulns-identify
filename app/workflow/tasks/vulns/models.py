@@ -1,7 +1,7 @@
-from typing import List, Optional
+from typing import List, Optional, Tuple
 from pydantic import BaseModel, Field
 
-from ...sources.packages.types import PackageSource
+from workflow.matchers.models import MatchResult
 
 __all__ = [
     "VulnPackage",
@@ -20,7 +20,7 @@ class VulnPackage(BaseModel):
         description="Package version",
     )
 
-    sources: List[PackageSource] = Field(
+    sources: List[Tuple[MatchResult, ...]] = Field(
         default_factory=list,
         description="Locations where the package was discovered",
     )

@@ -6,12 +6,14 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "app"))
 
-from workflow.matchers.docker.image.image import get_docker_image_matcher
+from workflow.matchers.docker.images.images import get_docker_images_matcher
+from workflow.matchers.docker.models import DockerMatchImage
+from workflow.matchers.docker.images.models import DockerImageMatch
 
 
-class DockerImageMatcherTests(unittest.TestCase):
+class DockerImagesMatcherTests(unittest.TestCase):
     def setUp(self):
-        self.matcher = get_docker_image_matcher(docker_binary="docker-test")
+        self.matcher = get_docker_images_matcher(docker_binary="docker-test")
 
     def test_scans_installed_packages(self):
         processes = [
@@ -20,8 +22,8 @@ class DockerImageMatcherTests(unittest.TestCase):
             subprocess.CompletedProcess([], 0, stdout="busybox-1.36\n", stderr=""),
         ]
 
-        with patch("workflow.matchers.docker.image.image.subprocess.run", side_effect=processes) as run:
-            result = self.matcher.exec(["debian:12"])[0]
+        with patch("integrations.docker.docker.subprocess.run", side_effect=processes) as run:
+            result = self.matcher([DockerMatchImage.model_validate("debian:12")])[0]
 
         self.assertIsNone(result.error)
         self.assertEqual([(p.name, p.version) for p in result.apt.packages], [("curl", "7.88.1")])
@@ -37,20 +39,19 @@ class DockerImageMatcherTests(unittest.TestCase):
             subprocess.CompletedProcess([], 0, stdout="", stderr=""),
         ]
 
-        with patch("workflow.matchers.docker.image.image.subprocess.run", side_effect=processes):
-            result = self.matcher.exec(["alpine:3.20"])[0]
+        with patch("integrations.docker.docker.subprocess.run", side_effect=processes):
+            result = self.matcher([DockerMatchImage.model_validate("alpine:3.20")])[0]
 
         self.assertIsNone(result.error)
         self.assertEqual(result.apt.error.type, "ValueError")
         self.assertIn("dpkg unavailable", result.apt.error.message)
         self.assertIsNone(result.pip.error)
 
-    def test_invalid_image_is_reported_without_running_docker(self):
-        with patch("workflow.matchers.docker.image.image.subprocess.run") as run:
-            result = self.matcher.exec(["invalid image"])[0]
+    def test_error_result_does_not_require_image(self):
+        result = DockerImageMatch(error={"type": "ValueError", "message": "Invalid image reference"})
 
+        self.assertIsNone(result.image)
         self.assertEqual(result.error.type, "ValueError")
-        run.assert_not_called()
 
 
 if __name__ == "__main__":

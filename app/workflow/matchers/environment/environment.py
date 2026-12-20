@@ -6,7 +6,7 @@ from dotenv.parser import parse_stream
 from .models import (
     MatchError,
     EnvironmentMatch,
-    EnvironmentVariable,
+    EnvironmentVariableMatch,
 )
 
 from .settings import EnvironmentMatcherSettings
@@ -42,7 +42,7 @@ class EnvironmentMatcher(Matcher):
                 
                 number = binding.original.line + leading.count("\n")
 
-                variable = EnvironmentVariable(
+                variable = EnvironmentVariableMatch(
                     key=binding.key,
                     value=binding.value,
                     line=number,
@@ -63,7 +63,7 @@ class EnvironmentMatcher(Matcher):
 
         return result
 
-    def exec(
+    def __call__(
         self, project_root: Path, *,
         ignore: Optional[List[str]] = None,
     ) -> List[EnvironmentMatch]:

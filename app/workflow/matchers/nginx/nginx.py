@@ -55,7 +55,7 @@ class NginxMatcher(Matcher):
 
         return nginx_result
 
-    def exec(
+    def __call__(
         self,
         project_root: Path,
         *,

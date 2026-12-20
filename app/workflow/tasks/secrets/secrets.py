@@ -8,7 +8,7 @@ from .settings import SecretsTaskSettingsEnvironment
 
 from ..matches.models import MatchesTaskResult
 
-from workflow.matchers.docker.compose.models import DockerComposeMatch
+from workflow.matchers.docker.compose.config.models import DockerComposeConfigMatch
 from workflow.matchers.secrets.content.models import SecretsContentMatch
 from workflow.matchers.secrets.files.models import SecretFileMatch
 
@@ -16,21 +16,20 @@ __all__ = ["secrets_task"]
 
 
 def _collect_environment(
-    compose_matches: List[DockerComposeMatch],
+    compose_matches: List[DockerComposeConfigMatch],
     settings: SecretsTaskSettingsEnvironment,
 ) -> Set[str]:
     environment: Set[str] = set()
 
     for compose_match in compose_matches:
         is_compose_invalid = (
-            compose_match.config is None or
             compose_match.error is not None
         )
 
         if is_compose_invalid:
             continue
 
-        for service in compose_match.config.services.values():
+        for service in compose_match.services.values():
             for variable in service.environment:
                 matches = any(
                     fnmatchcase(variable, pattern)

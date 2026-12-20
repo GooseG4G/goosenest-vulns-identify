@@ -5,7 +5,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "app"))
 
-from workflow.matchers.docker.compose.models import DockerComposeMatch
+from workflow.matchers.docker.compose.config.models import DockerComposeConfigMatch
 from workflow.matchers.nginx import get_nginx_matcher
 from workflow.tasks.matches.models import MatchesTaskResult, DockerCollect
 from workflow.tasks.nginx import nginx_task
@@ -25,8 +25,7 @@ class NginxTaskTests(unittest.TestCase):
                 "server { listen 443 ssl; }\n",
                 encoding="utf-8",
             )
-            compose = DockerComposeMatch(path=root / "docker-compose.yml", config={
-                "services": {
+            compose = DockerComposeConfigMatch(path=root / "docker-compose.yml", services={
                     "web": {"image": "nginx:1.27", "volumes": [{
                         "type": "bind", "source": "./nginx/conf.d",
                         "target": "/etc/nginx/conf.d",
@@ -35,11 +34,10 @@ class NginxTaskTests(unittest.TestCase):
                         "type": "bind", "source": "./nginx/conf.d",
                         "target": "/etc/nginx/conf.d",
                     }]},
-                },
-            })
+                })
             collected = MatchesTaskResult(
                 project=root,
-                nginx=get_nginx_matcher().exec(root),
+                nginx=get_nginx_matcher()(root),
                 docker=DockerCollect(compose=[compose]),
             )
 
@@ -55,12 +53,12 @@ class NginxTaskTests(unittest.TestCase):
             config = root / "nginx" / "nginx.conf"
             config.parent.mkdir()
             config.write_text("server { listen 80; }", encoding="utf-8")
-            compose = DockerComposeMatch(config={"services": {
+            compose = DockerComposeConfigMatch(services={
                 "web": {"image": "nginx:1.27"},
-            }})
+            })
             collected = MatchesTaskResult(
                 project=root,
-                nginx=get_nginx_matcher().exec(root),
+                nginx=get_nginx_matcher()(root),
                 docker=DockerCollect(compose=[compose]),
             )
 

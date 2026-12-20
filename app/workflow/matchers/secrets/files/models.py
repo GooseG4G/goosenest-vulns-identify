@@ -1,4 +1,4 @@
-from ...files.models import FileMatch
+from ...models import FileMatch
 
 __all__ = ["SecretFileMatch"]
 

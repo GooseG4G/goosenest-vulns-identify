@@ -1,12 +1,12 @@
 from typing import List
 from pydantic import ConfigDict, Field
 
-from ...settings import MatcherSettings
+from ....settings import MatcherSettings
 
-__all__ = ["DockerComposeMatcherSettings"]
+__all__ = ["DockerComposeConfigMatcherSettings"]
 
 
-class DockerComposeMatcherSettings(MatcherSettings):
+class DockerComposeConfigMatcherSettings(MatcherSettings):
     model_config = ConfigDict(
         extra="ignore",
         frozen=True,

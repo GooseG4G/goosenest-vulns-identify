@@ -14,10 +14,10 @@ from .settings import ServiceTaskSettings
 from ..matches.models import MatchesTaskResult
 from ..secrets.models import SecretsTaskResult
 
-from workflow.matchers.docker.enums import DockerVolumeType
-from workflow.matchers.docker.compose.models import DockerComposeMatch, DockerComposeService
+from integrations.docker.enums import DockerMountType
+from workflow.matchers.docker.compose.config.models import DockerComposeConfigMatch, DockerComposeServiceMatch
 
-from integrations.docker.compose.models import DockerComposePort, DockerComposeVolume
+from workflow.matchers.docker.models import DockerMatchMount, DockerMatchPort
 
 __all__ = ["services_task"]
 
@@ -25,9 +25,9 @@ __all__ = ["services_task"]
 def _collect_service_port(
     settings: ServiceTaskSettings,
     *,
-    port: DockerComposePort,
-) -> List[DockerComposePort]:
-    results: List[DockerComposePort] = []
+    port: DockerMatchPort,
+) -> List[DockerMatchPort]:
+    results: List[DockerMatchPort] = []
 
     if port.published is None:
         return results
@@ -57,9 +57,9 @@ def _collect_service_port(
 def _collect_service_ports(
     settings: ServiceTaskSettings,
     *,
-    ports: List[DockerComposePort],
-) -> List[DockerComposePort]:
-    results: List[DockerComposePort] = []
+    ports: List[DockerMatchPort],
+) -> List[DockerMatchPort]:
+    results: List[DockerMatchPort] = []
 
     for port in ports:
         matches = _collect_service_port(
@@ -75,14 +75,14 @@ def _collect_service_ports(
 def _collect_secret_mounts(
     compose_root: Path,
     *,
-    service_volumes: List[DockerComposeVolume],
+    service_volumes: List[DockerMatchMount],
     secret_filepaths: Set[Path],
-) -> Dict[Path, List[DockerComposeVolume]]:
-    results: DefaultDict[Path, List[DockerComposeVolume]] = defaultdict(list)
+) -> Dict[Path, List[DockerMatchMount]]:
+    results: DefaultDict[Path, List[DockerMatchMount]] = defaultdict(list)
 
     for service_volume in service_volumes:
         is_volume_invalid = (
-            service_volume.type != DockerVolumeType.BIND
+            service_volume.type != DockerMountType.BIND
             or service_volume.source is None
         )
 
@@ -146,7 +146,7 @@ def _collect_secret_access(
 
 
 def _collect_secret_permissions(
-    secret_mounts: Dict[Path, List[DockerComposeVolume]],
+    secret_mounts: Dict[Path, List[DockerMatchMount]],
 ) -> ServiceTaskPermissions:
     filepaths: Set[Path] = set()
 
@@ -173,7 +173,7 @@ def _collect_compose_service(
     service_settings: ServiceTaskSettings,
     project_root: Path,
     *,
-    compose_service: DockerComposeService,
+    compose_service: DockerComposeServiceMatch,
     compose_path: Optional[Path],
     secrets_result: SecretsTaskResult,
 ) -> ServiceTaskCompose:
@@ -223,18 +223,17 @@ def _collect_compose_service(
 def _iter_compose_services(
     settings_by_service: Dict[str, ServiceTaskSettings],
     *,
-    compose_matches: List[DockerComposeMatch],
+    compose_matches: List[DockerComposeConfigMatch],
 ) -> Iterator[ComposeServiceItem]:
     for compose_match in compose_matches:
         is_compose_invalid = (
-            compose_match.config is None or
             compose_match.error is not None
         )
 
         if is_compose_invalid:
             continue
 
-        compose_by_service = compose_match.config.services.items()
+        compose_by_service = compose_match.services.items()
 
         for service_name, compose_service in compose_by_service:
             service_settings = (
@@ -244,7 +243,7 @@ def _iter_compose_services(
 
             if service_settings is None:
                 continue
-            
+
             item = (
                 service_name, service_settings,
                 compose_service, compose_match.path,

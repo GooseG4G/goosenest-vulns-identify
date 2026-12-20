@@ -1,73 +1,65 @@
 from html import escape
 from typing import List, Optional
 
-from ...sources.packages.models import (
-    DockerfilePackageSource,
-    DockerImagePackageSource,
-    RequirementsPackageSource,
-)
+from typing import Tuple
 
-from ...sources.packages.types import PackageSource
+from workflow.matchers.models import MatchResult
+from workflow.matchers.models import FileMatch
+from workflow.matchers.models import LineMatch
+from workflow.matchers.packages.declarations.models import PackageDeclarationMatch
+from workflow.matchers.docker.images.models import DockerImageMatch
+from workflow.matchers.docker.dockerfile.models import DockerfileStageMatch
+from workflow.matchers.docker.compose.config.models import DockerComposeServiceMatch
+
 from ..vulns.models import VulnPackage, VulnResult
 from ..models import IssueResult
 from ..versions.packages.models import PackageVersionResult
 from ..versions.images.models import ImageVersionResult
-from ...sources.images.models import (
-    DockerComposeImageSource as VersionDockerComposeImageSource,
-    DockerfileImageSource as VersionDockerfileImageSource,
-)
 from ..nginx.models import NginxIssue
 from ..services.models import ServiceTaskResult
 
 __all__ = ["report_task"]
 
 
-def _format_source(source: PackageSource) -> str:
-    if isinstance(source, DockerImagePackageSource):
-        reference = escape(source.reference)
-        manager = escape(source.manager)
+def _format_source(source: Tuple[MatchResult, ...]) -> str:
+    location = "Unknown"
+    reference = None
+    service = None
+    image = None
 
-        return f"- Docker image: {reference} ({manager})"
+    for node in source:
+        if isinstance(node, DockerImageMatch) and node.image is not None:
+            image = node.image.reference
 
-    if isinstance(source, DockerfilePackageSource):
-        location = "Unknown"
+        if isinstance(node, FileMatch) and node.path is not None:
+            location = escape(node.path.as_posix())
 
-        if source.path is not None:
-            location = escape(source.path.as_posix())
+        if isinstance(node, LineMatch) and node.line is not None:
+            location = f"{location}:{node.line}"
 
-        if source.line is not None:
-            location = f"{location}:{source.line}"
+        if isinstance(node, PackageDeclarationMatch):
+            reference = node.reference
 
-        manager = escape(source.manager.value)
-        location = f"{location} ({manager})"
+        if isinstance(node, DockerfileStageMatch) and node.image is not None:
+            reference = node.image.reference
 
-        if source.reference is not None:
-            reference = escape(source.reference)
-            location = f"{location} — {reference}"
+        if isinstance(node, DockerComposeServiceMatch):
+            service = node.name
 
-        return f"- {location}"
+            if node.image is not None:
+                reference = node.image.reference
 
-    if isinstance(source, RequirementsPackageSource):
-        location = "Unknown"
 
-        if source.path is not None:
-            location = escape(source.path.as_posix())
+    if image is not None:
+        return f"- Docker image: {escape(image)}"
 
-        if source.line is not None:
-            location = f"{location}:{source.line}"
+    if service is not None:
+        location = f"{location} ({escape(service)})"
 
-        if source.reference is not None:
-            reference = escape(source.reference)
-            location = f"{location} — {reference}"
+    if reference:
+        location = f"{location} — {escape(reference)}"
 
-        return f"- {location}"
-
-    error_message = (
-        f"Unexpected source type: "
-        f"{type(source).__name__}"
-    )
-
-    raise TypeError(error_message)
+    return f"- {location}"
 
 
 def _format_package(package: VulnPackage) -> str:
@@ -169,19 +161,8 @@ def report_task(
             lines.extend(["", f"## {name}", "", "<details>", "<summary>Источники</summary>", ""])
 
             for source in version.sources:
-                location = escape(source.path.as_posix()) if source.path else "Unknown"
-
-                if isinstance(source, (RequirementsPackageSource, DockerfilePackageSource, VersionDockerfileImageSource)) and source.line is not None:
-                    location = f"{location}:{source.line}"
-
-                if isinstance(source, VersionDockerComposeImageSource):
-                    location = f"{location} ({escape(source.service)})"
-
-                if isinstance(source, DockerfilePackageSource):
-                    location = f"{location} ({escape(source.manager.value)})"
-
-                reference = escape(source.reference or version.name)
-                lines.append(f"- {location} — {reference}")
+                formatted = _format_source(source)
+                lines.append(formatted)
 
             lines.extend(["", "</details>"])
 

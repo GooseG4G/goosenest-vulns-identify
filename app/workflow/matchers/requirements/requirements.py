@@ -115,7 +115,7 @@ class RequirementsMatcher(Matcher):
 
         return result
 
-    def exec(
+    def __call__(
         self,
         project_root: Path,
         *,

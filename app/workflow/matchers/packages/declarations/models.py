@@ -5,7 +5,7 @@ from pydantic import Field
 
 from ..models import PackageMatch
 
-from ...lines.models import LineMatch
+from ...models import LineMatch
 from ...models import MatchResult
 
 __all__ = [

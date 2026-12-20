@@ -2,15 +2,15 @@ from typing import List, Optional
 from pydantic import BaseModel, Field
 
 from .enums import SecretContentType
-from ...files.models import FileMatch
+from ...models import FileMatch
 
 __all__ = [
-    "SecretContentMatch", 
+    "SecretMatchContent",
     "SecretsContentMatch",
 ]
 
 
-class SecretContentMatch(BaseModel):
+class SecretMatchContent(BaseModel):
     reference: Optional[str] = Field(
         default=None,
         description="Original line containing the potential secret, when available",
@@ -28,7 +28,7 @@ class SecretContentMatch(BaseModel):
 
 
 class SecretsContentMatch(FileMatch):
-    matches: List[SecretContentMatch] = Field(
+    matches: List[SecretMatchContent] = Field(
         default_factory=list,
         description="Potential secrets found in the file",
     )

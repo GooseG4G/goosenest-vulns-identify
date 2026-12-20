@@ -15,7 +15,7 @@ class SecretFileMatcherTests(unittest.TestCase):
             (root / "ignored.key").write_text("ignored", encoding="utf-8")
             (root / "credentials.json").write_text("{}", encoding="utf-8")
 
-            results = get_secret_file_matcher().exec(root, ignore=["ignored*"])
+            results = get_secret_file_matcher()(root, ignore=["ignored*"])
             files = {item.path.name: item for item in results}
 
             self.assertEqual(set(files), {"bundle.pem", "credentials.json"})
@@ -30,7 +30,7 @@ class SecretFileMatcherTests(unittest.TestCase):
                 match=["sample.conf"],
             )
 
-            results = scanner.exec(root)
+            results = scanner(root)
 
             self.assertEqual(len(results), 1)
             self.assertEqual(results[0].path.name, "sample.conf")

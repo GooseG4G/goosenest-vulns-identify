@@ -19,13 +19,23 @@ class DockerfileMatcherTests(unittest.TestCase):
 
     def scan(self, source):
         (self.root / "Dockerfile").write_text(source, encoding="utf-8")
-        return self.matcher.exec(self.root)[0]
+        return self.matcher(self.root)[0]
 
     def packages(self, result):
         return [
             package for run in result.runs
             for package in run.apt.packages
         ]
+
+    def test_invalid_image_error_is_saved_on_stage(self):
+        result = self.scan("FROM invalid image\nFROM python:3.12\n")
+
+        self.assertIsNotNone(result.stages[0].error)
+        self.assertEqual(result.stages[0].reference, "FROM invalid image")
+        self.assertEqual(result.stages[0].line, 1)
+        self.assertIsNone(result.stages[0].image)
+        self.assertIsNone(result.stages[1].error)
+        self.assertEqual(result.stages[1].image.reference, "python:3.12")
 
     def test_stages_and_multiline_install(self):
         result = self.scan(
@@ -267,7 +277,7 @@ class DockerfileMatcherTests(unittest.TestCase):
             match=["custom"],
         )
         (self.root / "custom").write_bytes(bytes([255]))
-        result = scanner.exec(self.root)[0]
+        result = scanner(self.root)[0]
         self.assertIsNotNone(result.error)
 
 

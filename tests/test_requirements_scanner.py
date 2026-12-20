@@ -41,7 +41,7 @@ class RequirementsMatcherTests(unittest.TestCase):
         for constraint, version in cases:
             with self.subTest(constraint=constraint):
                 self.write("example" + constraint)
-                package = self.matcher.exec(self.root)[0].packages[0]
+                package = self.matcher(self.root)[0].packages[0]
                 self.assertIsNone(package.error)
                 self.assertEqual(package.version, version)
                 self.assertEqual(package.pinned, version is not None)
@@ -49,7 +49,7 @@ class RequirementsMatcherTests(unittest.TestCase):
 
     def test_reference_preserves_original_line(self):
         self.write("  requests==2.0  # note\n  invalid requirement !  # note\n")
-        packages = self.matcher.exec(self.root)[0].packages
+        packages = self.matcher(self.root)[0].packages
         self.assertEqual(packages[0].reference, "  requests==2.0  # note")
         self.assertEqual(packages[1].reference, "  invalid requirement !  # note")
         self.assertIsNone(packages[0].error)
@@ -57,7 +57,7 @@ class RequirementsMatcherTests(unittest.TestCase):
 
     def test_comments_bom_and_line_numbers(self):
         self.write("# heading\n\nrequests==2.32.3 # note\nflask\n", encoding="utf-8-sig")
-        packages = self.matcher.exec(self.root)[0].packages
+        packages = self.matcher(self.root)[0].packages
         self.assertEqual([p.line for p in packages], [3, 4])
         self.assertEqual(packages[0].version, "2.32.3")
         self.assertEqual(packages[1].specifier, [])
@@ -68,14 +68,14 @@ class RequirementsMatcherTests(unittest.TestCase):
         self.write("ignored", "not-requirements.txt")
         self.write("ignored", "requirements.txt.bak")
         (self.root / "directory" / "requirements.txt").mkdir(parents=True)
-        results = self.matcher.exec(self.root)
+        results = self.matcher(self.root)
         self.assertEqual([r.path.relative_to(self.root).as_posix() for r in results],
                          ["requirements.txt", "sub/requirements.txt"])
         self.assertTrue(all(r.path.is_absolute() for r in results))
 
     def test_bad_lines_do_not_stop_file(self):
         self.write("a==1\n-r other.txt\nb==1,!=1\nc @ https://example.com/c.whl\nd>=2\n")
-        result = self.matcher.exec(self.root)[0]
+        result = self.matcher(self.root)[0]
         self.assertIsNone(result.error)
         self.assertEqual(len(result.packages), 5)
         self.assertIsNone(result.packages[0].error)
@@ -91,7 +91,7 @@ class RequirementsMatcherTests(unittest.TestCase):
     def test_decoding_error_does_not_stop_other_files(self):
         self.write("a") .write_bytes(bytes([255]))
         self.write("b==2", "sub/requirements.txt")
-        results = self.matcher.exec(self.root)
+        results = self.matcher(self.root)
         self.assertEqual(results[0].error.type, "UnicodeDecodeError")
         self.assertIsNone(results[1].error)
         self.assertEqual(results[1].packages[0].version, "2")
@@ -99,30 +99,30 @@ class RequirementsMatcherTests(unittest.TestCase):
     def test_read_permission_error(self):
         self.write("a")
         with patch.object(Path, "read_text", side_effect=PermissionError("denied")):
-            result = self.matcher.exec(self.root)[0]
+            result = self.matcher(self.root)[0]
         self.assertEqual(result.error.type, "PermissionError")
 
     def test_empty_file_and_directory(self):
-        self.assertEqual(self.matcher.exec(self.root), [])
+        self.assertEqual(self.matcher(self.root), [])
         self.write("")
-        result = self.matcher.exec(self.root)[0]
+        result = self.matcher(self.root)[0]
         self.assertEqual(result.packages, [])
         self.assertIsNone(result.error)
 
     def test_invalid_project_root(self):
         with self.assertRaises(FileNotFoundError):
-            self.matcher.exec(self.root / "missing")
+            self.matcher(self.root / "missing")
         file = self.write("a")
         with self.assertRaises(NotADirectoryError):
-            self.matcher.exec(file)
+            self.matcher(file)
 
     def test_overrides_and_environment(self):
         self.write("a", "dependencies.txt")
         original = self.matcher.settings
         with patch.dict(os.environ, {"REQUIREMENTS_MATCH": json.dumps(["wrong"])}):
             scanner = get_requirements_matcher(original, match=["dependencies.txt"])
-            self.assertEqual(len(scanner.exec(self.root)), 1)
-            self.assertEqual(get_requirements_matcher(original, match=[]).exec(self.root), [])
+            self.assertEqual(len(scanner(self.root)), 1)
+            self.assertEqual(get_requirements_matcher(original, match=[])(self.root), [])
         self.assertEqual(original.match[0], "requirements.txt")
 
     def test_settings_defaults(self):
@@ -131,8 +131,8 @@ class RequirementsMatcherTests(unittest.TestCase):
     def test_multiple_projects_same_matcher(self):
         self.write("a==1")
         self.write("b==2", "other/requirements.txt")
-        self.matcher.exec(self.root)
-        result = self.matcher.exec(self.root / "other")
+        self.matcher(self.root)
+        result = self.matcher(self.root / "other")
         self.assertEqual(len(result), 1)
         self.assertEqual(result[0].packages[0].name, "b")
 

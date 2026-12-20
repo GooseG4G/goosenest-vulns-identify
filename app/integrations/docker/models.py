@@ -1,7 +1,7 @@
 from typing import Dict, List, Optional
 from pydantic import BaseModel, Field
 
-from .enums import DockerContainerState
+from .enums import DockerContainerState, DockerMountType
 
 
 class DockerContainer(BaseModel):
@@ -39,7 +39,7 @@ class DockerContainerConfig(BaseModel):
 
 
 class DockerContainerMount(BaseModel):
-    type: str = Field(
+    type: DockerMountType = Field(
         ...,
         alias="Type",
         description="Mount type",

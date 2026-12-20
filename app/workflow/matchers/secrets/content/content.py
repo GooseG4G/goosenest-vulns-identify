@@ -5,7 +5,7 @@ from detect_secrets import SecretsCollection
 from detect_secrets.settings import default_settings
 
 from .enums import SecretContentType
-from .models import SecretContentMatch, SecretsContentMatch
+from .models import SecretMatchContent, SecretsContentMatch
 from .settings import SecretContentMatcherSettings
 
 from ...models import MatchError
@@ -26,7 +26,7 @@ class SecretContentMatcher(Matcher):
         return self._settings
 
     def _parse_secrets(self, filepath: Path) -> Optional[SecretsContentMatch]:
-        matches: List[SecretContentMatch] = []
+        matches: List[SecretMatchContent] = []
 
         with filepath.open("rb"):
             pass
@@ -45,7 +45,7 @@ class SecretContentMatcher(Matcher):
             if secret.type in SecretContentType:
                 secret_type = SecretContentType(secret.type)
 
-            match = SecretContentMatch(
+            match = SecretMatchContent(
                 line=secret.line_number,
                 type=secret_type,
             )
@@ -67,7 +67,7 @@ class SecretContentMatcher(Matcher):
 
         return result
 
-    def exec(
+    def __call__(
         self,
         project_root: Path,
         *,

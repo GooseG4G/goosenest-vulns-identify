@@ -4,16 +4,16 @@ from typing import Iterator, List
 from .models import NginxIssue
 from ..matches.models import MatchesTaskResult
 
-from workflow.matchers.docker.enums import DockerVolumeType
+from integrations.docker.enums import DockerMountType
 from workflow.matchers.nginx.models import NginxNode
 
-from integrations.docker.compose.models import DockerComposeVolume
+from workflow.matchers.docker.models import DockerMatchMount
 
 __all__ = ["nginx_task"]
 
 
-def _matches_mount(filepath: Path, volume: DockerComposeVolume, root: Path) -> bool:
-    if volume.type != DockerVolumeType.BIND or volume.source is None:
+def _matches_mount(filepath: Path, volume: DockerMatchMount, root: Path) -> bool:
+    if volume.type != DockerMountType.BIND or volume.source is None:
         return False
 
     source = Path(volume.source)
@@ -93,7 +93,7 @@ def nginx_task(matches_result: MatchesTaskResult) -> List[NginxIssue]:
     results: List[NginxIssue] = []
 
     for compose in matches_result.docker.compose:
-        if compose.config is None or compose.error is not None:
+        if compose.error is not None:
             continue
 
         root = matches_result.project
@@ -101,8 +101,8 @@ def nginx_task(matches_result: MatchesTaskResult) -> List[NginxIssue]:
         if compose.path is not None:
             root = compose.path.resolve().parent
 
-        for name, service in compose.config.services.items():
-            if service.image is None or service.image.error is not None:
+        for name, service in compose.services.items():
+            if service.image is None:
                 continue
 
             if service.image.name != "nginx":

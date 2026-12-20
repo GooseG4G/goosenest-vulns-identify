@@ -3,13 +3,13 @@ from typing import Optional, Tuple, TypeAlias
 
 from .settings import ServiceTaskSettings
 
-from workflow.matchers.docker.compose.models import DockerComposeService
+from workflow.matchers.docker.compose.config.models import DockerComposeServiceMatch
 
 __all__ = ["ComposeServiceItem"]
 
 ComposeServiceItem: TypeAlias = Tuple[
     str,
     ServiceTaskSettings,
-    DockerComposeService,
+    DockerComposeServiceMatch,
     Optional[Path],
 ]

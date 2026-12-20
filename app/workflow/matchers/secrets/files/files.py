@@ -19,7 +19,7 @@ class SecretFileMatcher(Matcher):
     def settings(self) -> SecretFileMatcherSettings:
         return self._settings
 
-    def exec(
+    def __call__(
         self,
         project_root: Path,
         *,

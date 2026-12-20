@@ -11,14 +11,14 @@ from tree_sitter import Language, Parser, Query, QueryCursor
 
 from .models import (
     DockerfileMatch,
-    DockerfileRun,
-    DockerfileStage,
+    DockerfileRunMatch,
+    DockerfileStageMatch,
 )
 
 from .enums import DockerInstruction
 from .settings import DockerfileMatcherSettings
 
-from ..models import MatchError
+from ...models import MatchError
 
 from ... import Matcher
 from ...packages.declarations.models import PackageDeclarationMatch, PackageDeclarationsMatch
@@ -86,7 +86,7 @@ class DockerfileMatcher(Matcher):
         self,
         instruction: Command,
         aliases: Set[str],
-    ) -> DockerfileStage:
+    ) -> DockerfileStageMatch:
         arguments = instruction.value
 
         if not arguments:
@@ -116,7 +116,7 @@ class DockerfileMatcher(Matcher):
             else None
         )
 
-        stage = DockerfileStage(
+        stage = DockerfileStageMatch(
             line=instruction.start_line,
             reference=instruction.original,
             image=image,
@@ -128,8 +128,8 @@ class DockerfileMatcher(Matcher):
     def _parse_docker_stages(
         self,
         instructions: List[Command],
-    ) -> List[DockerfileStage]:
-        stages: List[DockerfileStage] = []
+    ) -> List[DockerfileStageMatch]:
+        stages: List[DockerfileStageMatch] = []
         aliases: Set[str] = set()
 
         for instruction in instructions:
@@ -148,8 +148,9 @@ class DockerfileMatcher(Matcher):
                 )
 
             except ValueError as error:
-                stage = DockerfileStage(
+                stage = DockerfileStageMatch(
                     line=instruction.start_line,
+                    reference=instruction.original,
                     error=MatchError(
                         type=type(error).__name__,
                         message=str(error),
@@ -463,8 +464,8 @@ class DockerfileMatcher(Matcher):
 
         return commands
 
-    def _parse_docker_run(self, instruction: Command) -> DockerfileRun:
-        run = DockerfileRun(
+    def _parse_docker_run(self, instruction: Command) -> DockerfileRunMatch:
+        run = DockerfileRunMatch(
             line=instruction.start_line,
             reference=instruction.original,
         )
@@ -489,8 +490,8 @@ class DockerfileMatcher(Matcher):
     def _parse_docker_runs(
         self,
         instructions: List[Command],
-    ) -> List[DockerfileRun]:
-        runs: List[DockerfileRun] = []
+    ) -> List[DockerfileRunMatch]:
+        runs: List[DockerfileRunMatch] = []
 
         for instruction in instructions:
             is_run_instruction = (
@@ -520,7 +521,7 @@ class DockerfileMatcher(Matcher):
 
         return result
 
-    def exec(
+    def __call__(
         self,
         project_root: Path,
         *,

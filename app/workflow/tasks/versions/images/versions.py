@@ -4,10 +4,9 @@ from typing import Iterator, List
 from .models import ImageVersionResult
 from .types import ComposeServiceItem, DockerfileStageItem, ImageVersionSourcesByName
 
-from ....sources.images.models import DockerComposeImageSource, DockerfileImageSource
 from ...matches.models import MatchesTaskResult
 
-from workflow.matchers.docker.compose.models import DockerComposeMatch
+from workflow.matchers.docker.compose.config.models import DockerComposeConfigMatch
 from workflow.matchers.docker.dockerfile.models import DockerfileMatch
 
 __all__ = ["image_versions_task"]
@@ -31,9 +30,6 @@ def _collect_dockerfile_image_sources(
         docker_image = dockerfile_stage.image
 
         if docker_image is None:
-            continue
-
-        if docker_image.error is not None:
             continue
 
         if docker_image.digest is not None:
@@ -63,11 +59,7 @@ def _collect_dockerfile_image_sources(
             docker_image.reference
         )
 
-        source = DockerfileImageSource(
-            reference=docker_image.reference,
-            path=dockerfile_match.path,
-            line=dockerfile_stage.line,
-        )
+        source = (dockerfile_match, dockerfile_stage)
 
         sources[image_name].append(source)
 
@@ -75,25 +67,24 @@ def _collect_dockerfile_image_sources(
 
 
 def _iter_compose_services(
-    compose_matches: List[DockerComposeMatch],
+    compose_matches: List[DockerComposeConfigMatch],
 ) -> Iterator[ComposeServiceItem]:
     for compose_match in compose_matches:
         is_compose_invalid = (
-            compose_match.config is None
-            or compose_match.error is not None
+            compose_match.error is not None
         )
 
         if is_compose_invalid:
             continue
 
-        items = compose_match.config.services.items()
+        items = compose_match.services.items()
 
         for service_name, compose_service in items:
             yield service_name, compose_service, compose_match
 
 
 def _collect_compose_sources(
-    compose_matches: List[DockerComposeMatch],
+    compose_matches: List[DockerComposeConfigMatch],
 ) -> ImageVersionSourcesByName:
     sources: ImageVersionSourcesByName = defaultdict(list)
     items = _iter_compose_services(compose_matches)
@@ -103,9 +94,6 @@ def _collect_compose_sources(
             continue
 
         image = compose_service.image
-
-        if image.error is not None:
-            continue
 
         if image.digest is not None:
             continue
@@ -127,11 +115,7 @@ def _collect_compose_sources(
         name_parts = [part for part in name_parts if part]
         image_name = ("/".join(name_parts) or image.reference)
 
-        source = DockerComposeImageSource(
-            reference=image.reference,
-            path=compose_match.path,
-            service=service_name,
-        )
+        source = (compose_match, compose_service)
 
         sources[image_name].append(source)
 

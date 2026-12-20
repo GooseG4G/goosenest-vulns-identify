@@ -5,9 +5,9 @@ from typing import List
 from .models import MatchesTaskResult, DockerCollect, SecretCollect
 
 from workflow.matchers.docker.settings import DockerSettings
-from workflow.matchers.docker.compose import get_docker_compose_matcher
+from workflow.matchers.docker.compose.config import get_docker_compose_config_matcher
 from workflow.matchers.docker.dockerfile import get_dockerfile_matcher
-from workflow.matchers.docker.image import get_docker_image_matcher
+from workflow.matchers.docker.images import get_docker_images_matcher
 from workflow.matchers.environment.environment import get_environment_matcher
 from workflow.matchers.nginx import get_nginx_matcher
 from workflow.matchers.requirements import get_requirements_matcher
@@ -31,15 +31,15 @@ def _match_docker(
     ignore: List[str],
 ) -> DockerCollect:
     docker_compose_results = (
-        get_docker_compose_matcher(
+        get_docker_compose_config_matcher(
             docker_binary=docker_binary,
             settings=settings.compose,
         )
-        .exec(project_root, ignore=ignore)
+        (project_root, ignore=ignore)
     )
 
     dockerfile_results = (
-        get_dockerfile_matcher(settings=settings.dockerfile).exec(
+        get_dockerfile_matcher(settings=settings.dockerfile)(
             project_root=project_root,
             ignore=ignore,
         )
@@ -48,8 +48,8 @@ def _match_docker(
     docker_compose_images = {
         service.image.reference: service.image
         for result in docker_compose_results
-        if result.config is not None
-        for service in result.config.services.values()
+        if result.error is None
+        for service in result.services.values()
         if service.image is not None
     }
 
@@ -71,8 +71,8 @@ def _match_docker(
     ]
 
     docker_image_results = (
-        get_docker_image_matcher(docker_binary=docker_binary)
-        .exec(docker_images)
+        get_docker_images_matcher(docker_binary=docker_binary)
+        (docker_images)
     )
 
     result = DockerCollect(
@@ -91,14 +91,14 @@ def _match_secrets(
     ignore: List[str],
 ) -> SecretCollect:
     content_results = (
-        get_secret_content_matcher(settings=settings.content).exec(
+        get_secret_content_matcher(settings=settings.content)(
             project_root=project_root,
             ignore=ignore,
         )
     )
 
     secret_file_results = (
-        get_secret_file_matcher(settings=settings.files).exec(
+        get_secret_file_matcher(settings=settings.files)(
             project_root=project_root,
             ignore=ignore,
         )
@@ -138,21 +138,21 @@ def matches_task(
     )
 
     requirement_results = (
-        get_requirements_matcher(settings=matcher_settings.requirements).exec(
+        get_requirements_matcher(settings=matcher_settings.requirements)(
             project_root=project_root,
             ignore=ignore,
         )
     )
 
     nginx_results = (
-        get_nginx_matcher(settings=matcher_settings.nginx).exec(
+        get_nginx_matcher(settings=matcher_settings.nginx)(
             project_root=project_root,
             ignore=ignore,
         )
     )
 
     environment_results = (
-        get_environment_matcher(settings=matcher_settings.environment).exec(
+        get_environment_matcher(settings=matcher_settings.environment)(
             project_root=project_root,
             ignore=ignore,
         )

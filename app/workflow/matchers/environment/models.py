@@ -3,18 +3,18 @@ from typing import List, Optional
 
 from pydantic import BaseModel, Field
 
-from ..files.models import FileMatch
-from ..lines.models import LineMatch
+from ..models import FileMatch
+from ..models import LineMatch
 from ..models import MatchError, MatchResult
 
 __all__ = [
     "MatchError",
-    "EnvironmentVariable",
+    "EnvironmentVariableMatch",
     "EnvironmentMatch"
 ]
 
 
-class EnvironmentVariable(LineMatch):
+class EnvironmentVariableMatch(LineMatch):
     key: Optional[str] = Field(
         default=None,
         description="Variable name, when parsed successfully",
@@ -27,7 +27,7 @@ class EnvironmentVariable(LineMatch):
 
 
 class EnvironmentMatch(FileMatch):
-    variables: List[EnvironmentVariable] = Field(
+    variables: List[EnvironmentVariableMatch] = Field(
         default_factory=list,
         description="Variables in source order, including duplicate names",
     )
