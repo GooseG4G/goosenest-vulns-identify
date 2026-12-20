@@ -1,15 +1,16 @@
 from pathlib import Path
 
-from typing import List, Optional, Set
+from typing import List, Set, Tuple
 from pydantic import BaseModel, Field
 
 from workflow.matchers.docker.models import DockerMatchPort
+from workflow.matchers.models import MatchResult
 
 __all__ = [
     "ServiceTaskSecrets",
     "ServiceTaskAccess",
     "ServiceTaskPermissions",
-    "ServiceTaskCompose",
+    "ServiceTaskViolation",
     "ServiceTaskResult",
 ]
 
@@ -45,10 +46,10 @@ class ServiceTaskSecrets(BaseModel):
     )
 
 
-class ServiceTaskCompose(BaseModel):
-    path: Optional[Path] = Field(
-        default=None,
-        description="Path to the Compose file",
+class ServiceTaskViolation(BaseModel):
+    source: Tuple[MatchResult, ...] = Field(
+        ...,
+        description="Source of the service configuration",
     )
 
     ports: List[DockerMatchPort] = Field(
@@ -68,7 +69,7 @@ class ServiceTaskResult(BaseModel):
         description="Compose service name",
     )
 
-    compose: List[ServiceTaskCompose] = Field(
+    violations: List[ServiceTaskViolation] = Field(
         default_factory=list,
-        description="Service findings by Compose file",
+        description="Service violations by source",
     )

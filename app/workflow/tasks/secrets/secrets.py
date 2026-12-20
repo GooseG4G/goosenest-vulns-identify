@@ -1,7 +1,7 @@
 from fnmatch import fnmatchcase
 
 from pathlib import Path
-from typing import List, Set
+from typing import Iterator, List, Set
 
 from .models import SecretsTaskResult
 from .settings import SecretsTaskSettingsEnvironment
@@ -9,18 +9,16 @@ from .settings import SecretsTaskSettingsEnvironment
 from ..matches.models import MatchesTaskResult
 
 from workflow.matchers.docker.compose.config.models import DockerComposeConfigMatch
+from workflow.matchers.docker.compose.containers.models import DockerComposeContainersMatch
 from workflow.matchers.secrets.content.models import SecretsContentMatch
 from workflow.matchers.secrets.files.models import SecretFileMatch
 
 __all__ = ["secrets_task"]
 
 
-def _collect_environment(
+def _iter_config_variables(
     compose_matches: List[DockerComposeConfigMatch],
-    settings: SecretsTaskSettingsEnvironment,
-) -> Set[str]:
-    environment: Set[str] = set()
-
+) -> Iterator[str]:
     for compose_match in compose_matches:
         is_compose_invalid = (
             compose_match.error is not None
@@ -31,23 +29,58 @@ def _collect_environment(
 
         for service in compose_match.services.values():
             for variable in service.environment:
-                matches = any(
-                    fnmatchcase(variable, pattern)
-                    for pattern in settings.match
-                )
+                yield variable
 
-                if not matches:
-                    continue
 
-                ignored = any(
-                    fnmatchcase(variable, pattern)
-                    for pattern in settings.ignore
-                )
+def _iter_container_variables(
+    compose_matches: List[DockerComposeContainersMatch],
+) -> Iterator[str]:
+    for compose_match in compose_matches:
+        if compose_match.error is not None:
+            continue
 
-                if ignored:
-                    continue
+        for container_match in compose_match.containers:
+            if container_match.error is not None:
+                continue
 
-                environment.add(variable)
+            if container_match.container is None:
+                continue
+
+            for variable in container_match.environment:
+                yield variable
+
+
+def _collect_environment(
+    compose_matches: List[DockerComposeConfigMatch],
+    container_matches: List[DockerComposeContainersMatch],
+    settings: SecretsTaskSettingsEnvironment,
+) -> Set[str]:
+    environment: Set[str] = set()
+
+    variables = [
+        _iter_config_variables(compose_matches),
+        _iter_container_variables(container_matches),
+    ]
+
+    for items in variables:
+        for variable in items:
+            matches = any(
+                fnmatchcase(variable, pattern)
+                for pattern in settings.match
+            )
+
+            if not matches:
+                continue
+
+            ignored = any(
+                fnmatchcase(variable, pattern)
+                for pattern in settings.ignore
+            )
+
+            if ignored:
+                continue
+
+            environment.add(variable)
 
     return environment
 
@@ -97,6 +130,7 @@ def secrets_task(
 ) -> SecretsTaskResult:
     environment = _collect_environment(
         matches_result.docker.compose.configs,
+        matches_result.docker.compose.containers,
         settings,
     )
 

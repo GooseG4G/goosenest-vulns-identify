@@ -1,39 +1,39 @@
 from collections import defaultdict
 
 from pathlib import Path
-from typing import DefaultDict, Dict, Iterator, List, Optional, Set
+from typing import DefaultDict, Dict, Iterator, List, Set, Tuple
 
 from .models import (
-    ServiceTaskResult, ServiceTaskCompose, ServiceTaskSecrets,
+    ServiceTaskResult, ServiceTaskViolation, ServiceTaskSecrets,
     ServiceTaskAccess, ServiceTaskPermissions,
 )
-
-from .types import ComposeServiceItem
 from .settings import ServiceTaskSettings
+from .types import ServiceData, ServiceItem
 
 from ..matches.models import MatchesTaskResult
 from ..secrets.models import SecretsTaskResult
 
 from integrations.docker.enums import DockerMountType
-from workflow.matchers.docker.compose.config.models import DockerComposeConfigMatch, DockerComposeServiceMatch
-
+from workflow.matchers.docker.compose.config.models import DockerComposeConfigMatch
+from workflow.matchers.docker.compose.containers.models import DockerComposeContainersMatch
 from workflow.matchers.docker.models import DockerMatchMount, DockerMatchPort
+from workflow.matchers.models import FileMatch, MatchResult
 
 __all__ = ["services_task"]
 
 
 def _collect_service_port(
-    settings: ServiceTaskSettings,
     *,
-    port: DockerMatchPort,
+    service_port: DockerMatchPort,
+    service_settings: ServiceTaskSettings,
 ) -> List[DockerMatchPort]:
     results: List[DockerMatchPort] = []
 
-    if port.published is None:
+    if service_port.published is None:
         return results
 
     start, separator, end = (
-        port.published
+        service_port.published
         .partition("-")
     )
 
@@ -43,11 +43,11 @@ def _collect_service_port(
     start, end = int(start), int(end)
 
     for published in range(start, end + 1):
-        if published in settings.ports:
+        if published in service_settings.ports:
             continue
 
         update = {"published": str(published)}
-        result = port.model_copy(update=update)
+        result = service_port.model_copy(update=update)
 
         results.append(result)
 
@@ -55,16 +55,16 @@ def _collect_service_port(
 
 
 def _collect_service_ports(
-    settings: ServiceTaskSettings,
     *,
-    ports: List[DockerMatchPort],
+    service_ports: List[DockerMatchPort],
+    service_settings: ServiceTaskSettings,
 ) -> List[DockerMatchPort]:
     results: List[DockerMatchPort] = []
 
-    for port in ports:
+    for port in service_ports:
         matches = _collect_service_port(
-            settings,
-            port=port,
+            service_port=port,
+            service_settings=service_settings,
         )
 
         results.extend(matches)
@@ -106,12 +106,12 @@ def _collect_secret_mounts(
 
 
 def _collect_secret_access(
-    settings: ServiceTaskSettings,
     project_root: Path,
     *,
-    service_variables: Set[str],
     secret_variables: Set[str],
     secret_filepaths: Set[Path],
+    service_variables: Set[str],
+    service_settings: ServiceTaskSettings,
 ) -> ServiceTaskAccess:
     variables: Set[str] = set()
 
@@ -119,23 +119,23 @@ def _collect_secret_access(
         if variable not in secret_variables:
             continue
 
-        if variable in settings.secrets.environment:
+        if variable in service_settings.secrets.environment:
             continue
 
         variables.add(variable)
 
-    mount_paths = {
+    secret_mounts = {
         (project_root / path).resolve()
-        for path in settings.secrets.mounts
+        for path in service_settings.secrets.mounts
     }
 
     filepaths: Set[Path] = set()
 
-    for secret_filepath in secret_filepaths:
-        if secret_filepath in mount_paths:
+    for filepath in secret_filepaths:
+        if filepath in secret_mounts:
             continue
 
-        filepaths.add(secret_filepath)
+        filepaths.add(filepath)
 
     result = ServiceTaskAccess(
         environment=variables,
@@ -169,73 +169,18 @@ def _collect_secret_permissions(
     return result
 
 
-def _collect_compose_service(
-    service_settings: ServiceTaskSettings,
-    project_root: Path,
-    *,
-    compose_service: DockerComposeServiceMatch,
-    compose_path: Optional[Path],
-    secrets_result: SecretsTaskResult,
-) -> ServiceTaskCompose:
-    compose_root = project_root
-
-    if compose_path is not None:
-        compose_root = compose_path.resolve().parent
-
-    compose_ports = _collect_service_ports(
-        service_settings,
-        ports=compose_service.ports,
-    )
-
-    secret_mounts = _collect_secret_mounts(
-        compose_root,
-        service_volumes=compose_service.volumes,
-        secret_filepaths=secrets_result.files,
-    )
-
-    secret_access = _collect_secret_access(
-        service_settings,
-        project_root,
-        service_variables=set(compose_service.environment),
-        secret_variables=secrets_result.environment,
-        secret_filepaths=set(secret_mounts),
-    )
-
-    secret_permissions = (
-        _collect_secret_permissions
-        (secret_mounts)
-    )
-
-    service_secrets = ServiceTaskSecrets(
-        access=secret_access,
-        permissions=secret_permissions,
-    )
-
-    result = ServiceTaskCompose(
-        path=compose_path,
-        ports=compose_ports,
-        secrets=service_secrets,
-    )
-
-    return result
-
-
-def _iter_compose_services(
+def _iter_docker_compose_configs(
     settings_by_service: Dict[str, ServiceTaskSettings],
     *,
     compose_matches: List[DockerComposeConfigMatch],
-) -> Iterator[ComposeServiceItem]:
+) -> Iterator[ServiceItem]:
     for compose_match in compose_matches:
-        is_compose_invalid = (
-            compose_match.error is not None
-        )
-
-        if is_compose_invalid:
+        if compose_match.error is not None:
             continue
 
-        compose_by_service = compose_match.services.items()
+        services = compose_match.services.items()
 
-        for service_name, compose_service in compose_by_service:
+        for service_name, service_match in services:
             service_settings = (
                 settings_by_service
                 .get(service_name, None)
@@ -244,12 +189,137 @@ def _iter_compose_services(
             if service_settings is None:
                 continue
 
+            service_data = (
+                service_match.ports,
+                service_match.volumes,
+                service_match.environment,
+            )
+
+            service_source = (compose_match, service_match)
+
             item = (
                 service_name, service_settings,
-                compose_service, compose_match.path,
+                service_data, service_source,
             )
 
             yield item
+
+def _iter_docker_compose_containers(
+    settings_by_service: Dict[str, ServiceTaskSettings],
+    *,
+    compose_matches: List[DockerComposeContainersMatch],
+) -> Iterator[ServiceItem]:
+    for compose_match in compose_matches:
+        if compose_match.error is not None:
+            continue
+
+        for container_match in compose_match.containers:
+            if container_match.error is not None:
+                continue
+
+            if container_match.container is None:
+                continue
+
+            service_name = (
+                container_match.container
+                .service
+            )
+
+            service_settings = (
+                settings_by_service
+                .get(service_name, None)
+            )
+
+            if service_settings is None:
+                continue
+
+            service_data = (
+                container_match.ports,
+                container_match.mounts,
+                container_match.environment,
+            )
+
+            service_source = (compose_match, container_match)
+
+            item = (
+                service_name, service_settings,
+                service_data, service_source,
+            )
+
+            yield item
+
+
+def _collect_service_violation(
+    project_root: Path,
+    secrets_result: SecretsTaskResult,
+    *,
+    service_data: ServiceData,
+    service_source: Tuple[MatchResult, ...],
+    service_settings: ServiceTaskSettings,
+) -> ServiceTaskViolation:
+    ports, mounts, environment = service_data
+    compose_root = project_root
+
+    for node in service_source:
+        if isinstance(node, FileMatch) and node.path is not None:
+            compose_root = (project_root / node.path).resolve().parent
+            break
+
+    port_violations = _collect_service_ports(
+        service_ports=ports,
+        service_settings=service_settings,
+    )
+
+    secret_mounts = _collect_secret_mounts(
+        compose_root,
+        service_volumes=mounts,
+        secret_filepaths=secrets_result.files,
+    )
+
+    secret_access = _collect_secret_access(
+        project_root,
+        secret_variables=secrets_result.environment,
+        secret_filepaths=set(secret_mounts),
+        service_variables=set(environment),
+        service_settings=service_settings,
+    )
+
+    secret_permissions = _collect_secret_permissions(secret_mounts)
+
+    secrets = ServiceTaskSecrets(
+        access=secret_access,
+        permissions=secret_permissions,
+    )
+
+    result = ServiceTaskViolation(
+        source=service_source,
+        ports=port_violations,
+        secrets=secrets,
+    )
+
+    return result
+
+
+def _collect_docker_compose(
+    items: Iterator[ServiceItem],
+    *,
+    project_root: Path,
+    secrets_result: SecretsTaskResult,
+) -> Dict[str, List[ServiceTaskViolation]]:
+    results: DefaultDict[str, List[ServiceTaskViolation]] = defaultdict(list)
+
+    for name, settings, data, source in items:
+        result = _collect_service_violation(
+            project_root,
+            secrets_result,
+            service_settings=settings,
+            service_data=data,
+            service_source=source,
+        )
+
+        results[name].append(result)
+
+    return {**results}
 
 
 def services_task(
@@ -257,35 +327,44 @@ def services_task(
     secrets_result: SecretsTaskResult,
     settings_by_service: Dict[str, ServiceTaskSettings],
 ) -> List[ServiceTaskResult]:
-    results: List[ServiceTaskResult] = []
-
     project_root = matches_result.project.resolve()
 
-    compose_by_service: DefaultDict[
-        str,
-        List[ServiceTaskCompose],
-    ] = defaultdict(list)
-
-    items = _iter_compose_services(
+    config_items = _iter_docker_compose_configs(
         settings_by_service,
         compose_matches=matches_result.docker.compose.configs,
     )
 
-    for service_name, service_settings, compose_service, compose_path in items:
-        result = _collect_compose_service(
-            service_settings,
-            project_root,
-            compose_service=compose_service,
-            compose_path=compose_path,
-            secrets_result=secrets_result,
-        )
+    config_results = _collect_docker_compose(
+        config_items,
+        project_root=project_root,
+        secrets_result=secrets_result,
+    )
 
-        compose_by_service[service_name].append(result)
+    container_items = _iter_docker_compose_containers(
+        settings_by_service,
+        compose_matches=matches_result.docker.compose.containers,
+    )
 
-    for service_name, compose_results in compose_by_service.items():
+    container_results = _collect_docker_compose(
+        container_items,
+        project_root=project_root,
+        secrets_result=secrets_result,
+    )
+
+    violations: DefaultDict[str, List[ServiceTaskViolation]] = defaultdict(list)
+
+    for name, items in config_results.items():
+        violations[name].extend(items)
+
+    for name, items in container_results.items():
+        violations[name].extend(items)
+
+    results: List[ServiceTaskResult] = []
+
+    for name, items in violations.items():
         result = ServiceTaskResult(
-            name=service_name,
-            compose=compose_results,
+            name=name,
+            violations=items,
         )
 
         results.append(result)

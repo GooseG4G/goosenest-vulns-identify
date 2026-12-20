@@ -180,21 +180,33 @@ def report_task(
             lines.extend(["", "# Недостатки конфигурации"])
 
         for service in services:
-            for compose in service.compose:
-                location = escape(compose.path.as_posix()) if compose.path else "Unknown"
+            for check in service.violations:
+                location = "Unknown"
+                container = None
+
+                for node in check.source:
+                    if isinstance(node, FileMatch) and node.path is not None:
+                        location = escape(node.path.as_posix())
+
+                    if isinstance(node, DockerComposeContainerMatch) and node.container is not None:
+                        container = node.container.name
+
                 source = f"{location} ({escape(service.name)})"
 
-                for port in compose.ports:
+                if container is not None:
+                    source = f"{source} — container: {escape(container)}"
+
+                for port in check.ports:
                     protocol = port.protocol.value if port.protocol else "tcp"
                     lines.append(f"- **published_port**: {port.published}:{port.target}/{escape(protocol)} ({source})")
 
-                for variable in sorted(compose.secrets.access.environment):
+                for variable in sorted(check.secrets.access.environment):
                     lines.append(f"- **secret_environment**: {escape(variable)} ({source})")
 
-                for path in sorted(compose.secrets.access.mounts):
+                for path in sorted(check.secrets.access.mounts):
                     lines.append(f"- **secret_mount**: {escape(path.as_posix())} ({source})")
 
-                for path in sorted(compose.secrets.permissions.mounts):
+                for path in sorted(check.secrets.permissions.mounts):
                     lines.append(f"- **secret_mount_writable**: {escape(path.as_posix())} ({source})")
 
     return "\n".join(lines)

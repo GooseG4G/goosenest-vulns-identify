@@ -1,15 +1,21 @@
-from pathlib import Path
-from typing import Optional, Tuple, TypeAlias
+from typing import Dict, List, Optional, Tuple, TypeAlias
 
 from .settings import ServiceTaskSettings
 
-from workflow.matchers.docker.compose.config.models import DockerComposeServiceMatch
+from workflow.matchers.docker.models import DockerMatchMount, DockerMatchPort
+from workflow.matchers.models import MatchResult
 
-__all__ = ["ComposeServiceItem"]
+__all__ = ["ServiceData", "ServiceItem"]
 
-ComposeServiceItem: TypeAlias = Tuple[
+ServiceData: TypeAlias = Tuple[
+    List[DockerMatchPort],
+    List[DockerMatchMount],
+    Dict[str, Optional[str]],
+]
+
+ServiceItem: TypeAlias = Tuple[
     str,
     ServiceTaskSettings,
-    DockerComposeServiceMatch,
-    Optional[Path],
+    ServiceData,
+    Tuple[MatchResult, ...],
 ]

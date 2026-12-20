@@ -17,6 +17,80 @@ service_settings_adapter = TypeAdapter(dict[str, ServiceTaskSettings])
 
 
 class ServicesTaskTests(unittest.TestCase):
+    def test_relative_compose_path_uses_project_root(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            secret = root / "deploy" / "secret.key"
+            compose = DockerComposeConfigMatch(path="deploy/compose.yml", services={
+                "web": {"volumes": [{
+                    "type": "bind", "source": "./secret.key",
+                    "target": "/secret", "read_only": False,
+                }]},
+            })
+            matches = MatchesTaskResult(project=root, docker=DockerMatches(compose={"configs": [compose]}))
+            settings = service_settings_adapter.validate_python({"web": None})
+
+            results = services_task(matches, SecretsTaskResult(files={secret}), settings)
+
+            self.assertEqual(results[0].violations[0].secrets.access.mounts, {secret})
+            self.assertEqual(results[0].violations[0].secrets.permissions.mounts, {secret})
+
+    def test_container_without_config_has_separate_compose_result(self):
+        container = {
+            "ID": "one", "Name": "web-1", "Project": "demo",
+            "Service": "web", "State": "running",
+        }
+        matches = MatchesTaskResult(project=Path("."), docker=DockerMatches(compose={
+            "configs": [{"path": "first.yml", "services": {"web": {}}}],
+            "containers": [{"path": "second.yml", "containers": [{"container": container}]}],
+        }))
+        settings = service_settings_adapter.validate_python({"web": None})
+
+        results = services_task(matches, SecretsTaskResult(), settings)
+
+        self.assertEqual([item.source[0].path for item in results[0].violations], [Path("first.yml"), Path("second.yml")])
+        self.assertEqual(results[0].violations[1].source[1].container.name, "web-1")
+
+    def test_container_checks_are_separate_from_compose(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            secret = root / "secret.key"
+            path = root / "compose.yml"
+            container = {
+                "ID": "one", "Name": "web-1", "Project": "demo",
+                "Service": "web", "State": "running",
+            }
+            matches = MatchesTaskResult(project=root, docker=DockerMatches(compose={
+                "configs": [{"path": path, "services": {"web": {"ports": [
+                    {"target": 80, "published": "8080"},
+                ]}}}],
+                "containers": [{"path": path, "containers": [
+                    {"container": container, "environment": {"API_TOKEN": "secret"},
+                     "ports": [{"target": 80, "published": "8081"}],
+                     "mounts": [{"type": "bind", "source": str(secret),
+                                 "target": "/secret", "read_only": False}]},
+                    {"container": {**container, "ID": "two", "Name": "web-2"},
+                     "ports": [{"target": 80, "published": "8082"}]},
+                    {"container": container, "error": {"type": "Error", "message": "failed"}},
+                ]}],
+            }))
+            secrets = SecretsTaskResult(environment={"API_TOKEN"}, files={secret})
+            settings = service_settings_adapter.validate_python({"web": None})
+
+            results = services_task(matches, secrets, settings)
+
+            self.assertEqual(len(results), 1)
+            checks = results[0].violations
+            self.assertEqual([check.ports[0].published for check in checks], ["8080", "8081", "8082"])
+            self.assertEqual(checks[1].secrets.access.environment, {"API_TOKEN"})
+            self.assertEqual(checks[1].secrets.access.mounts, {secret})
+            self.assertEqual(checks[1].secrets.permissions.mounts, {secret})
+            self.assertEqual(checks[1].source[1].container.name, "web-1")
+            report = report_task([], services=results)
+            self.assertIn("container: web-1", report)
+            self.assertIn("container: web-2", report)
+            self.assertNotIn("secret_environment**: secret", report)
+
     def test_automatic_published_port_is_not_allowed_by_default(self):
         root = Path(".").resolve()
         compose = DockerComposeConfigMatch(services={"web": {"ports": [
@@ -26,7 +100,7 @@ class ServicesTaskTests(unittest.TestCase):
 
         result = services_task(collected, SecretsTaskResult(), service_settings_adapter.validate_python({"web": None}))
 
-        self.assertEqual(result[0].compose[0].ports[0].published, "0")
+        self.assertEqual(result[0].violations[0].ports[0].published, "0")
 
     def test_single_published_port(self):
         root = Path(".").resolve()
@@ -37,7 +111,7 @@ class ServicesTaskTests(unittest.TestCase):
 
         result = services_task(collected, SecretsTaskResult(), service_settings_adapter.validate_python({"web": None}))
 
-        self.assertEqual(result[0].compose[0].ports[0].published, "8080")
+        self.assertEqual(result[0].violations[0].ports[0].published, "8080")
 
     def test_service_ports_and_secret_access(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -65,7 +139,7 @@ class ServicesTaskTests(unittest.TestCase):
 
             result = services_task(collected, secrets, settings)
 
-            service = result[0].compose[0]
+            service = result[0].violations[0]
             self.assertEqual([port.published for port in service.ports], ["81"])
             self.assertEqual(service.secrets.access.environment, {"API_TOKEN"})
             self.assertEqual(service.secrets.permissions.mounts, {secret})
@@ -85,8 +159,8 @@ class ServicesTaskTests(unittest.TestCase):
 
         result = services_task(collected, SecretsTaskResult(files={secret}), service_settings_adapter.validate_python({"web": None}))
 
-        self.assertEqual(result[0].compose[0].secrets.access.mounts, {secret})
-        self.assertEqual(result[0].compose[0].secrets.permissions.mounts, set())
+        self.assertEqual(result[0].violations[0].secrets.access.mounts, {secret})
+        self.assertEqual(result[0].violations[0].secrets.permissions.mounts, set())
 
     def test_unallowed_writable_secret_reports_both_findings(self):
         root = Path(".").resolve()
@@ -98,7 +172,7 @@ class ServicesTaskTests(unittest.TestCase):
 
         result = services_task(collected, SecretsTaskResult(files={secret}), service_settings_adapter.validate_python({"web": None}))
 
-        service = result[0].compose[0]
+        service = result[0].violations[0]
         self.assertEqual(service.secrets.access.mounts, {secret})
         self.assertEqual(service.secrets.permissions.mounts, {secret})
 
@@ -117,7 +191,7 @@ class ServicesTaskTests(unittest.TestCase):
 
         result = services_task(collected, SecretsTaskResult(files={secret}), settings)
 
-        service = result[0].compose[0]
+        service = result[0].violations[0]
         self.assertEqual(service.secrets.access.mounts, set())
         self.assertEqual(service.secrets.permissions.mounts, set())
 
@@ -148,8 +222,8 @@ class ServicesTaskTests(unittest.TestCase):
         results = services_task(collected, SecretsTaskResult(), settings)
 
         self.assertEqual([result.name for result in results], ["web"])
-        self.assertEqual([item.path for item in results[0].compose], [Path("first.yml"), Path("second.yml")])
-        self.assertEqual([item.ports[0].published for item in results[0].compose], ["8080", "8081"])
+        self.assertEqual([item.source[0].path for item in results[0].violations], [Path("first.yml"), Path("second.yml")])
+        self.assertEqual([item.ports[0].published for item in results[0].violations], ["8080", "8081"])
 
 
 if __name__ == "__main__":
