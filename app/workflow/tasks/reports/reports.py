@@ -18,6 +18,7 @@ from ..versions.packages.models import PackageVersionResult
 from ..versions.images.models import ImageVersionResult
 from ..nginx.models import NginxIssue
 from ..services.models import ServiceTaskResult
+from ..git.models import GitTaskResult, GitTaskSecrets
 
 __all__ = ["report_task"]
 
@@ -123,6 +124,40 @@ def _format_vuln(vuln: VulnResult) -> str:
     return "\n".join(lines)
 
 
+def _format_git_secrets(secrets: GitTaskSecrets) -> List[str]:
+    lines: List[str] = []
+
+    for match in secrets.files:
+        if match.path is None:
+            continue
+
+        path = escape(match.path.as_posix())
+        lines.append(f"- Файл по шаблону имени: {path}")
+
+    for match in secrets.content:
+        if match.path is None:
+            continue
+
+        path = escape(match.path.as_posix())
+
+        if match.error is not None:
+            message = escape(match.error.message)
+            lines.append(f"- Ошибка проверки {path}: {message}")
+            continue
+
+        for secret in match.matches:
+            location = path
+
+            if secret.line is not None:
+                location = f"{location}:{secret.line}"
+
+            kind = escape(str(secret.type)) if secret.type is not None else "потенциальный секрет"
+            reference = f" — {escape(secret.reference)}" if secret.reference is not None else ""
+            lines.append(f"- {location}: {kind}{reference}")
+
+    return lines
+
+
 def report_task(
     vulns: List[VulnResult],
     *,
@@ -130,6 +165,7 @@ def report_task(
     services: Optional[List[ServiceTaskResult]] = None,
     package_versions: Optional[List[PackageVersionResult]] = None,
     image_versions: Optional[List[ImageVersionResult]] = None,
+    git: Optional[GitTaskResult] = None,
 ) -> str:
     lines: List[str] = ["# Уязвимости"]
 
@@ -208,5 +244,21 @@ def report_task(
 
                 for path in sorted(check.secrets.permissions.mounts):
                     lines.append(f"- **secret_mount_writable**: {escape(path.as_posix())} ({source})")
+
+    if git is not None:
+        lines.extend(["", "# Секреты в репозитории Git", "", f"Ветвь: {escape(git.branch)}"])
+
+        current = _format_git_secrets(git.secrets)
+
+        if current:
+            lines.extend(["", "## Текущие отслеживаемые файлы", "", *current])
+
+        for commit in git.history:
+            history = _format_git_secrets(commit.secrets)
+
+            if not history:
+                continue
+
+            lines.extend(["", f"## Коммит {escape(commit.id)}", "", *history])
 
     return "\n".join(lines)

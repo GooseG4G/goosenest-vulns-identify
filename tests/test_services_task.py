@@ -6,17 +6,57 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "app"))
 
 from workflow.matchers.docker.compose.config.models import DockerComposeConfigMatch
-from workflow.tasks.matches.models import MatchesTaskResult, DockerMatches
+from workflow.matchers.secrets.content.models import SecretMatchContent, SecretsContentMatch
+from workflow.matchers.secrets.files.models import SecretFileMatch
+from workflow.tasks.matches.models import MatchesTaskResult, DockerMatches, SecretMatches
 from workflow.tasks.reports import report_task
-from workflow.tasks.secrets.models import SecretsTaskResult
-from workflow.tasks.services import services_task
+from dataclasses import dataclass, field
+from unittest.mock import patch
+
+from workflow.secrets.environment.settings import SecretSettingsEnvironment
+from workflow.tasks.services import services_task as run_services_task
 from pydantic import TypeAdapter
 from workflow.tasks.services.settings import ServiceTaskSettings
 
 service_settings_adapter = TypeAdapter(dict[str, ServiceTaskSettings])
 
 
+@dataclass
+class SecretsTaskResult:
+    environment: set = field(default_factory=set)
+    files: set = field(default_factory=set)
+
+
+def services_task(matches, secrets, settings):
+    with patch("workflow.tasks.services.services.get_secret_environment", return_value=secrets.environment):
+        with patch("workflow.tasks.services.services.get_secret_files", return_value=secrets.files):
+            return run_services_task(matches, settings, SecretSettingsEnvironment())
+
+
 class ServicesTaskTests(unittest.TestCase):
+    def test_collects_secret_data_from_matches(self):
+        root = Path(".").resolve()
+        secret = root / "credentials.json"
+        compose = DockerComposeConfigMatch(services={"web": {
+            "environment": {"API_TOKEN": "value"},
+            "volumes": [{"type": "bind", "source": str(secret), "target": "/secret", "read_only": False}],
+        }})
+        matches = MatchesTaskResult(
+            project=root,
+            docker=DockerMatches(compose={"configs": [compose]}),
+            secrets=SecretMatches(
+                files=[SecretFileMatch(path=secret)],
+                content=[SecretsContentMatch(path=secret, matches=[SecretMatchContent(line=1)])],
+            ),
+        )
+        settings = service_settings_adapter.validate_python({"web": None})
+
+        result = run_services_task(matches, settings, SecretSettingsEnvironment(match=["*TOKEN*"]))
+
+        access = result[0].violations[0].secrets.access
+        self.assertEqual(access.environment, {"API_TOKEN"})
+        self.assertEqual(access.mounts, {secret})
+
     def test_relative_compose_path_uses_project_root(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

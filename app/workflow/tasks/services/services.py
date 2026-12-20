@@ -11,7 +11,9 @@ from .settings import ServiceTaskSettings
 from .types import ServiceData, ServiceItem
 
 from ..matches.models import MatchesTaskResult
-from ..secrets.models import SecretsTaskResult
+from workflow.secrets.environment.settings import SecretSettingsEnvironment
+from workflow.secrets.environment import get_secret_environment
+from workflow.secrets.files import get_secret_files
 
 from integrations.docker.enums import DockerMountType
 from workflow.matchers.docker.compose.config.models import DockerComposeConfigMatch
@@ -251,7 +253,8 @@ def _iter_docker_compose_containers(
 
 def _collect_service_violation(
     project_root: Path,
-    secrets_result: SecretsTaskResult,
+    secret_variables: Set[str],
+    secret_filepaths: Set[Path],
     *,
     service_data: ServiceData,
     service_source: Tuple[MatchResult, ...],
@@ -273,12 +276,12 @@ def _collect_service_violation(
     secret_mounts = _collect_secret_mounts(
         compose_root,
         service_volumes=mounts,
-        secret_filepaths=secrets_result.files,
+        secret_filepaths=secret_filepaths,
     )
 
     secret_access = _collect_secret_access(
         project_root,
-        secret_variables=secrets_result.environment,
+        secret_variables=secret_variables,
         secret_filepaths=set(secret_mounts),
         service_variables=set(environment),
         service_settings=service_settings,
@@ -301,17 +304,19 @@ def _collect_service_violation(
 
 
 def _collect_docker_compose(
-    items: Iterator[ServiceItem],
-    *,
     project_root: Path,
-    secrets_result: SecretsTaskResult,
+    secret_variables: Set[str],
+    secret_filepaths: Set[Path],
+    *,
+    items: Iterator[ServiceItem],
 ) -> Dict[str, List[ServiceTaskViolation]]:
     results: DefaultDict[str, List[ServiceTaskViolation]] = defaultdict(list)
 
     for name, settings, data, source in items:
         result = _collect_service_violation(
             project_root,
-            secrets_result,
+            secret_variables,
+            secret_filepaths,
             service_settings=settings,
             service_data=data,
             service_source=source,
@@ -324,10 +329,20 @@ def _collect_docker_compose(
 
 def services_task(
     matches_result: MatchesTaskResult,
-    secrets_result: SecretsTaskResult,
     settings_by_service: Dict[str, ServiceTaskSettings],
+    secrets_settings: SecretSettingsEnvironment,
 ) -> List[ServiceTaskResult]:
     project_root = matches_result.project.resolve()
+
+    secret_variables = get_secret_environment(
+        matches_result.docker.compose,
+        secrets_settings,
+    )
+
+    secret_filepaths = get_secret_files(
+        matches_result.secrets.content,
+        matches_result.secrets.files,
+    )
 
     config_items = _iter_docker_compose_configs(
         settings_by_service,
@@ -335,9 +350,10 @@ def services_task(
     )
 
     config_results = _collect_docker_compose(
-        config_items,
-        project_root=project_root,
-        secrets_result=secrets_result,
+        project_root,
+        secret_variables,
+        secret_filepaths,
+        items=config_items,
     )
 
     container_items = _iter_docker_compose_containers(
@@ -346,9 +362,10 @@ def services_task(
     )
 
     container_results = _collect_docker_compose(
-        container_items,
-        project_root=project_root,
-        secrets_result=secrets_result,
+        project_root,
+        secret_variables,
+        secret_filepaths,
+        items=container_items,
     )
 
     violations: DefaultDict[str, List[ServiceTaskViolation]] = defaultdict(list)

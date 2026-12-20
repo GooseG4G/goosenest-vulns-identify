@@ -11,6 +11,12 @@ class GitSettings(BaseModel):
         description="Git CLI executable",
     )
 
+    depth: int = Field(
+        default=5,
+        ge=1,
+        description="Git history depth for analysis",
+    )
+
     @model_validator(mode="before")
     @classmethod
     def validate_git(cls, value: Any) -> Any:

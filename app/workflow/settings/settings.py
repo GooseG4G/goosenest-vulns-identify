@@ -7,6 +7,7 @@ from pydantic import BaseModel, Field
 from .git import GitSettings
 from .matchers import MatchersSettings
 from .project import ProjectSettings
+from .secrets import SecretsSettings
 from .tasks import TasksSettings
 
 from environment import get_app_environment
@@ -34,6 +35,11 @@ class WorkflowSettings(BaseModel):
     matchers: MatchersSettings = Field(
         default_factory=MatchersSettings,
         description="File matching settings",
+    )
+
+    secrets: SecretsSettings = Field(
+        default_factory=SecretsSettings,
+        description="Secret detection settings",
     )
 
     tasks: TasksSettings = Field(

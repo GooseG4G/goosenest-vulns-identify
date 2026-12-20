@@ -8,8 +8,9 @@ from workflow.matchers.docker.compose.config.models import DockerComposeConfigMa
 from workflow.matchers.secrets.content.models import SecretMatchContent, SecretsContentMatch
 from workflow.matchers.secrets.files.models import SecretFileMatch
 from workflow.tasks.matches.models import MatchesTaskResult, DockerMatches, SecretMatches
-from workflow.tasks.secrets import secrets_task
-from workflow.tasks.secrets.settings import SecretsTaskSettingsEnvironment
+from workflow.secrets.environment import get_secret_environment
+from workflow.secrets.files import get_secret_files
+from workflow.secrets.environment.settings import SecretSettingsEnvironment
 
 
 class SecretsTaskTests(unittest.TestCase):
@@ -38,14 +39,15 @@ class SecretsTaskTests(unittest.TestCase):
                 ],
             }),
         )
-        settings = SecretsTaskSettingsEnvironment(
+        settings = SecretSettingsEnvironment(
             match=["*PASSWORD*", "*TOKEN*"],
             ignore=["*TOKEN_FILE*"],
         )
 
-        result = secrets_task(collected, settings)
+        environment = get_secret_environment(collected.docker.compose, settings)
+        files = get_secret_files(collected.secrets.content, collected.secrets.files)
 
-        self.assertEqual(result.environment, {"DB_PASSWORD", "API_TOKEN"})
+        self.assertEqual(environment, {"DB_PASSWORD", "API_TOKEN"})
 
     def test_collects_names_and_files_with_matching_content(self):
         compose = DockerComposeConfigMatch(services={
@@ -60,15 +62,16 @@ class SecretsTaskTests(unittest.TestCase):
                 content=[SecretsContentMatch(path="secret.key", matches=[SecretMatchContent(line=1)])],
             ),
         )
-        settings = SecretsTaskSettingsEnvironment(
+        settings = SecretSettingsEnvironment(
             match=["*PASSWORD*", "*TOKEN*"],
             ignore=["*PASSWORD_FILE*"],
         )
 
-        result = secrets_task(collected, settings)
+        environment = get_secret_environment(collected.docker.compose, settings)
+        files = get_secret_files(collected.secrets.content, collected.secrets.files)
 
-        self.assertEqual(result.environment, {"DB_PASSWORD", "API_TOKEN"})
-        self.assertEqual(result.files, {Path("secret.key").resolve()})
+        self.assertEqual(environment, {"DB_PASSWORD", "API_TOKEN"})
+        self.assertEqual(files, {Path("secret.key").resolve()})
 
 
 if __name__ == "__main__":

@@ -6,8 +6,8 @@ from workflow.tasks.vulns import vulns_task
 from workflow.tasks.versions.packages import package_versions_task
 from workflow.tasks.versions.images import image_versions_task
 from workflow.tasks.nginx import nginx_task
-from workflow.tasks.secrets import secrets_task
 from workflow.tasks.services import services_task
+from workflow.tasks.git import git_task
 
 
 __all__ = ["workflow"]
@@ -23,14 +23,16 @@ async def workflow(settings: WorkflowSettings) -> str:
     package_versions = package_versions_task(matches_result)
     image_versions = image_versions_task(matches_result)
     nginx_results = nginx_task(matches_result)
-    secrets_result = secrets_task(
-        matches_result,
-        settings.tasks.secrets.environment,
-    )
     services_result = services_task(
         matches_result,
-        secrets_result,
         settings.tasks.services,
+        settings.secrets.environment,
+    )
+    git_result = git_task(
+        matches_result,
+        settings.project,
+        settings.git,
+        settings.matchers.secrets,
     )
 
     report = report_task(
@@ -39,6 +41,7 @@ async def workflow(settings: WorkflowSettings) -> str:
         package_versions=package_versions,
         image_versions=image_versions,
         services=services_result,
+        git=git_result,
     )
 
     return report

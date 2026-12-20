@@ -67,13 +67,17 @@ class IssuesEnvironmentSettingsTests(unittest.TestCase):
                 settings = WorkflowSettings.model_validate({"project": ".", **values})
                 self.assertEqual(settings.docker.binary, docker_binary)
                 self.assertEqual(settings.git.binary, git_binary)
+                self.assertEqual(settings.git.depth, 5)
                 self.assertIsNone(settings.project.branch)
+
+        settings = WorkflowSettings.model_validate({"project": ".", "git": {"depth": 10}})
+        self.assertEqual(settings.git.depth, 10)
 
     def test_loads_yaml_from_environment(self):
         with tempfile.TemporaryDirectory() as directory:
             filepath = Path(directory) / "settings.yaml"
             filepath.write_text(
-                "project: ./example\ntasks:\n  secrets:\n    environment:\n      match: ['*PASSWORD*']\n      ignore: ['*PASSWORD_FILE*']\n  services:\n    web:\n      ports: [80, 443]\n      secrets:\n        environment: [DB_PASSWORD]\n",
+                "project: ./example\nsecrets:\n  environment:\n    match: ['*PASSWORD*']\n    ignore: ['*PASSWORD_FILE*']\ntasks:\n  services:\n    web:\n      ports: [80, 443]\n      secrets:\n        environment: [DB_PASSWORD]\n",
                 encoding="utf-8",
             )
 
@@ -88,8 +92,8 @@ class IssuesEnvironmentSettingsTests(unittest.TestCase):
             self.assertEqual(settings.project.root, Path("example"))
             self.assertEqual(settings.tasks.services["web"].ports, [80, 443])
             self.assertEqual(settings.tasks.services["web"].secrets.environment, ["DB_PASSWORD"])
-            self.assertEqual(settings.tasks.secrets.environment.match, ["*PASSWORD*"])
-            self.assertEqual(settings.tasks.secrets.environment.ignore, ["*PASSWORD_FILE*"])
+            self.assertEqual(settings.secrets.environment.match, ["*PASSWORD*"])
+            self.assertEqual(settings.secrets.environment.ignore, ["*PASSWORD_FILE*"])
 
 
 if __name__ == "__main__":

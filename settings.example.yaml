@@ -1,5 +1,7 @@
 docker: docker
-git: git
+git:
+  binary: git
+  depth: 5
 
 project:
   root: /path/to/project
@@ -62,27 +64,27 @@ matchers:
     files:
       # Git wildcards
       match: [
-        "*.key", "*.priv", "*.pem", "*.p12", "*.pfx",
-        "*password*", "*secret*", "*token*", "*credential*",
+        "*.key", "*.priv", "*.pem",
+        "*cred*.json", "*auth*.json",
         id_rsa, id_ed25519, id_ecdsa, id_dsa
       ]
 
       # Git wildcards
       ignore: []
 
-tasks:
-  secrets:
-    environment:
-      # Shell wildcards
-      match: [
-        "*PASSWORD*",
-        "*TOKEN*",
-        "*SECRET*"
-      ]
-      
-      # Shell wildcards
-      ignore: ["*PASSWORD_FILE*"]
+secrets:
+  environment:
+    # Shell wildcards
+    match: [
+      "*PASSWORD*",
+      "*TOKEN*",
+      "*SECRET*"
+    ]
 
+    # Shell wildcards
+    ignore: ["*PASSWORD_FILE*"]
+
+tasks:
   services:
     web:
       ports: [80, 443]
