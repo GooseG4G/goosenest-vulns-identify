@@ -15,6 +15,29 @@ from workflow.tasks.matches.matches import matches_task
 
 
 class SettingsPipelineTests(unittest.TestCase):
+    def test_docker_matches_collects_compose_containers(self):
+        from workflow.matchers.docker.compose.config.models import DockerComposeConfigMatch
+        from workflow.matchers.docker.compose.containers.models import DockerComposeContainersMatch
+        from workflow.settings.matchers.docker import DockerMatchersSettings
+        from workflow.tasks.matches.matches import _match_docker
+
+        config = DockerComposeConfigMatch(path=Path("docker-compose.yml"))
+        containers = DockerComposeContainersMatch(path=config.path)
+        config_matcher = Mock(return_value=[config])
+        container_matcher = Mock(return_value=[containers])
+        dockerfile_matcher = Mock(return_value=[])
+        image_matcher = Mock(return_value=[])
+
+        with patch("workflow.tasks.matches.matches.get_docker_compose_config_matcher", return_value=config_matcher):
+            with patch("workflow.tasks.matches.matches.get_docker_compose_containers_matcher", return_value=container_matcher):
+                with patch("workflow.tasks.matches.matches.get_dockerfile_matcher", return_value=dockerfile_matcher):
+                    with patch("workflow.tasks.matches.matches.get_docker_images_matcher", return_value=image_matcher):
+                        result = _match_docker(Path("."), "docker-test", DockerMatchersSettings(), ignore=[])
+
+        container_matcher.assert_called_once_with([config])
+        self.assertEqual(result.compose.configs, [config])
+        self.assertEqual(result.compose.containers, [containers])
+
     def test_yaml_settings_reach_matchers(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory) / "project"
@@ -57,7 +80,13 @@ class SettingsPipelineTests(unittest.TestCase):
                 settings = get_workflow_settings()
 
             with patch("integrations.docker.compose.compose.subprocess.run", return_value=compose) as run:
-                collected = matches_task(settings.project, settings.matchers, settings.docker)
+                with patch("integrations.docker.compose.compose.DockerCompose.ps", return_value=[]) as ps:
+                    collected = matches_task(settings.project, settings.matchers, settings.docker)
+
+            self.assertEqual(len(collected.docker.compose.configs), 1)
+            self.assertEqual(len(collected.docker.compose.containers), 1)
+            self.assertEqual(collected.docker.compose.containers[0].containers, [])
+            ps.assert_called_once_with(root / "stack.yaml")
 
             self.assertEqual(run.call_args.args[0][0], "custom-docker")
             self.assertEqual([item.path.name for item in collected.requirements], ["dependencies.txt"])

@@ -137,7 +137,7 @@ def image_versions_task(
 
     compose_sources = (
         _collect_compose_sources
-        (matches_result.docker.compose)
+        (matches_result.docker.compose.configs)
     )
 
     for name, items in compose_sources.items():

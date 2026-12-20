@@ -92,7 +92,7 @@ def _has_unknown_redirect(nodes: List[NginxNode]) -> bool:
 def nginx_task(matches_result: MatchesTaskResult) -> List[NginxIssue]:
     results: List[NginxIssue] = []
 
-    for compose in matches_result.docker.compose:
+    for compose in matches_result.docker.compose.configs:
         if compose.error is not None:
             continue
 

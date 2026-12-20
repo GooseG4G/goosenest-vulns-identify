@@ -13,7 +13,7 @@ from workflow.matchers.docker.images.models import DockerImageMatch
 from workflow.matchers.docker.models import DockerMatchImage
 from workflow.matchers.packages.declarations.models import PackageDeclarationMatch
 from workflow.matchers.requirements.models import RequirementsMatch
-from workflow.tasks.matches.models import MatchesTaskResult, DockerCollect
+from workflow.tasks.matches.models import MatchesTaskResult, DockerMatches
 from workflow.tasks.vulns.models import VulnPackage
 from workflow.tasks.vulns.vulns import _collect_docker_packages, _collect_requirement_packages, _fetch_osv_vulns, vulns_task
 
@@ -44,7 +44,7 @@ class VulnsCollectTests(unittest.TestCase):
         requirements = [RequirementsMatch(path="requirements.txt", packages=[package, PackageDeclarationMatch(name="missing")])]
         run = DockerfileRunMatch(line=7, pip={"packages": [package]}, apt={"packages": [package]})
         image = DockerImageMatch(image=DockerMatchImage.model_validate("python:3"), pip={"packages": [{"name": "requests", "version": "2.0"}]})
-        docker = DockerCollect(dockerfiles=[DockerfileMatch(path="Dockerfile", runs=[run])], images=[image])
+        docker = DockerMatches(dockerfiles=[DockerfileMatch(path="Dockerfile", runs=[run])], images=[image])
         key = ("requests", "2.0", PackageManager.PIP)
         requirement_packages = _collect_requirement_packages(requirements)
         docker_packages = _collect_docker_packages(docker)

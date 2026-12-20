@@ -268,7 +268,7 @@ def services_task(
 
     items = _iter_compose_services(
         settings_by_service,
-        compose_matches=matches_result.docker.compose,
+        compose_matches=matches_result.docker.compose.configs,
     )
 
     for service_name, service_settings, compose_service, compose_path in items:

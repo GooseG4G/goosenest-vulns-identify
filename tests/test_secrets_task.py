@@ -7,7 +7,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "app"))
 from workflow.matchers.docker.compose.config.models import DockerComposeConfigMatch
 from workflow.matchers.secrets.content.models import SecretMatchContent, SecretsContentMatch
 from workflow.matchers.secrets.files.models import SecretFileMatch
-from workflow.tasks.matches.models import MatchesTaskResult, DockerCollect, SecretCollect
+from workflow.tasks.matches.models import MatchesTaskResult, DockerMatches, SecretMatches
 from workflow.tasks.secrets import secrets_task
 from workflow.tasks.secrets.settings import SecretsTaskSettingsEnvironment
 
@@ -20,8 +20,8 @@ class SecretsTaskTests(unittest.TestCase):
         })
         collected = MatchesTaskResult(
             project=Path("."),
-            docker=DockerCollect(compose=[compose]),
-            secrets=SecretCollect(
+            docker=DockerMatches(compose={"configs": [compose]}),
+            secrets=SecretMatches(
                 files=[SecretFileMatch(path="secret.key"), SecretFileMatch(path="empty.key")],
                 content=[SecretsContentMatch(path="secret.key", matches=[SecretMatchContent(line=1)])],
             ),

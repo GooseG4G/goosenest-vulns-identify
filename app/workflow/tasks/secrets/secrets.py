@@ -96,7 +96,7 @@ def secrets_task(
     settings: SecretsTaskSettingsEnvironment,
 ) -> SecretsTaskResult:
     environment = _collect_environment(
-        matches_result.docker.compose,
+        matches_result.docker.compose.configs,
         settings,
     )
 

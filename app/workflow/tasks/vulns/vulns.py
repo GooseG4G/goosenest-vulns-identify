@@ -11,7 +11,7 @@ from .types import (
     RequirementPackageItem, DockerfilePackageItem, DockerImagePackageItem,
 )
 
-from ..matches.models import MatchesTaskResult, DockerCollect
+from ..matches.models import MatchesTaskResult, DockerMatches
 
 from integrations.osv.query.models import (
     OsvQueryPackage,
@@ -180,12 +180,12 @@ def _collect_docker_image_packages(
     return packages
 
 
-def _collect_docker_packages(docker_collect: DockerCollect) -> VulnPackageByKey:
+def _collect_docker_packages(docker_matches: DockerMatches) -> VulnPackageByKey:
     sources: VulnSourcesByPackageKey = defaultdict(list)
 
     image_packages = (
         _collect_docker_image_packages
-        (docker_collect.images)
+        (docker_matches.images)
     )
 
     for key, package in image_packages.items():
@@ -193,7 +193,7 @@ def _collect_docker_packages(docker_collect: DockerCollect) -> VulnPackageByKey:
 
     dockerfile_packages = (
         _collect_dockerfile_packages
-        (docker_collect.dockerfiles)
+        (docker_matches.dockerfiles)
     )
 
     for key, package in dockerfile_packages.items():

@@ -6,7 +6,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "app"))
 
 from workflow.matchers.docker.compose.config.models import DockerComposeConfigMatch
-from workflow.tasks.matches.models import MatchesTaskResult, DockerCollect
+from workflow.tasks.matches.models import MatchesTaskResult, DockerMatches
 from workflow.tasks.reports import report_task
 from workflow.tasks.secrets.models import SecretsTaskResult
 from workflow.tasks.services import services_task
@@ -22,7 +22,7 @@ class ServicesTaskTests(unittest.TestCase):
         compose = DockerComposeConfigMatch(services={"web": {"ports": [
             {"target": 80, "published": "0"},
         ]}})
-        collected = MatchesTaskResult(project=root, docker=DockerCollect(compose=[compose]))
+        collected = MatchesTaskResult(project=root, docker=DockerMatches(compose={"configs": [compose]}))
 
         result = services_task(collected, SecretsTaskResult(), service_settings_adapter.validate_python({"web": None}))
 
@@ -33,7 +33,7 @@ class ServicesTaskTests(unittest.TestCase):
         compose = DockerComposeConfigMatch(services={"web": {"ports": [
             {"target": 80, "published": "8080"},
         ]}})
-        collected = MatchesTaskResult(project=root, docker=DockerCollect(compose=[compose]))
+        collected = MatchesTaskResult(project=root, docker=DockerMatches(compose={"configs": [compose]}))
 
         result = services_task(collected, SecretsTaskResult(), service_settings_adapter.validate_python({"web": None}))
 
@@ -53,7 +53,7 @@ class ServicesTaskTests(unittest.TestCase):
                         }],
                     },
                 })
-            collected = MatchesTaskResult(project=root, docker=DockerCollect(compose=[compose]))
+            collected = MatchesTaskResult(project=root, docker=DockerMatches(compose={"configs": [compose]}))
             secrets = SecretsTaskResult(
                 environment={"DB_PASSWORD", "API_TOKEN"},
                 files={secret},
@@ -81,7 +81,7 @@ class ServicesTaskTests(unittest.TestCase):
         compose = DockerComposeConfigMatch(services={"web": {"volumes": [{
             "type": "bind", "source": str(secret), "target": "/secret", "read_only": True,
         }]}})
-        collected = MatchesTaskResult(project=root, docker=DockerCollect(compose=[compose]))
+        collected = MatchesTaskResult(project=root, docker=DockerMatches(compose={"configs": [compose]}))
 
         result = services_task(collected, SecretsTaskResult(files={secret}), service_settings_adapter.validate_python({"web": None}))
 
@@ -94,7 +94,7 @@ class ServicesTaskTests(unittest.TestCase):
         compose = DockerComposeConfigMatch(services={"web": {"volumes": [{
             "type": "bind", "source": str(secret), "target": "/secret", "read_only": False,
         }]}})
-        collected = MatchesTaskResult(project=root, docker=DockerCollect(compose=[compose]))
+        collected = MatchesTaskResult(project=root, docker=DockerMatches(compose={"configs": [compose]}))
 
         result = services_task(collected, SecretsTaskResult(files={secret}), service_settings_adapter.validate_python({"web": None}))
 
@@ -112,7 +112,7 @@ class ServicesTaskTests(unittest.TestCase):
         compose = DockerComposeConfigMatch(services={"web": {"volumes": [{
             "type": "bind", "source": str(secret), "target": "/secret", "read_only": True,
         }]}})
-        collected = MatchesTaskResult(project=root, docker=DockerCollect(compose=[compose]))
+        collected = MatchesTaskResult(project=root, docker=DockerMatches(compose={"configs": [compose]}))
         settings = service_settings_adapter.validate_python({"web": {"secrets": {"mounts": ["secret.key"]}}})
 
         result = services_task(collected, SecretsTaskResult(files={secret}), settings)
@@ -125,7 +125,7 @@ class ServicesTaskTests(unittest.TestCase):
         compose = DockerComposeConfigMatch(services={"web": {"ports": [
             {"target": 80, "published": "8080"},
         ]}})
-        collected = MatchesTaskResult(project=Path("."), docker=DockerCollect(compose=[compose]))
+        collected = MatchesTaskResult(project=Path("."), docker=DockerMatches(compose={"configs": [compose]}))
         settings = service_settings_adapter.validate_python({"db": None})
 
         result = services_task(collected, SecretsTaskResult(), settings)
@@ -142,7 +142,7 @@ class ServicesTaskTests(unittest.TestCase):
                 "web": {"ports": [{"target": 80, "published": "8081"}]},
             }),
         ]
-        collected = MatchesTaskResult(project=Path("."), docker=DockerCollect(compose=compose_files))
+        collected = MatchesTaskResult(project=Path("."), docker=DockerMatches(compose={"configs": compose_files}))
         settings = service_settings_adapter.validate_python({"web": None, "missing": None})
 
         results = services_task(collected, SecretsTaskResult(), settings)

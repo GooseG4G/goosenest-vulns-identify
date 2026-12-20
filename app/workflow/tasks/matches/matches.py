@@ -2,10 +2,11 @@ import logging
 from pathlib import Path
 from typing import List
 
-from .models import MatchesTaskResult, DockerCollect, SecretCollect
+from .models import MatchesTaskResult, DockerComposeMatches, DockerMatches, SecretMatches
 
 from workflow.matchers.docker.settings import DockerSettings
 from workflow.matchers.docker.compose.config import get_docker_compose_config_matcher
+from workflow.matchers.docker.compose.containers import get_docker_compose_containers_matcher
 from workflow.matchers.docker.dockerfile import get_dockerfile_matcher
 from workflow.matchers.docker.images import get_docker_images_matcher
 from workflow.matchers.environment.environment import get_environment_matcher
@@ -29,25 +30,25 @@ def _match_docker(
     settings: DockerMatchersSettings,
     *,
     ignore: List[str],
-) -> DockerCollect:
-    docker_compose_results = (
-        get_docker_compose_config_matcher(
-            docker_binary=docker_binary,
-            settings=settings.compose,
-        )
+) -> DockerMatches:
+    dockerfile_matches = (
+        get_dockerfile_matcher(settings.dockerfile)
         (project_root, ignore=ignore)
     )
 
-    dockerfile_results = (
-        get_dockerfile_matcher(settings=settings.dockerfile)(
-            project_root=project_root,
-            ignore=ignore,
-        )
+    compose_config_matches = (
+        get_docker_compose_config_matcher(docker_binary, settings.compose)
+        (project_root, ignore=ignore)
+    )
+
+    compose_container_matches = (
+        get_docker_compose_containers_matcher(docker_binary)
+        (compose_config_matches)
     )
 
     docker_compose_images = {
         service.image.reference: service.image
-        for result in docker_compose_results
+        for result in compose_config_matches
         if result.error is None
         for service in result.services.values()
         if service.image is not None
@@ -55,7 +56,7 @@ def _match_docker(
 
     dockerfile_images = {
         stage.image.reference: stage.image
-        for result in dockerfile_results
+        for result in dockerfile_matches
         for stage in result.stages
         if stage.image is not None
     }
@@ -70,15 +71,20 @@ def _match_docker(
         for reference in sorted(docker_images_by_reference)
     ]
 
-    docker_image_results = (
-        get_docker_images_matcher(docker_binary=docker_binary)
+    docker_image_matches = (
+        get_docker_images_matcher(docker_binary)
         (docker_images)
     )
 
-    result = DockerCollect(
-        compose=docker_compose_results,
-        dockerfiles=dockerfile_results,
-        images=docker_image_results,
+    docker_compose_matches = DockerComposeMatches(
+        configs=compose_config_matches,
+        containers=compose_container_matches,
+    )
+
+    result = DockerMatches(
+        compose=docker_compose_matches,
+        dockerfiles=dockerfile_matches,
+        images=docker_image_matches,
     )
 
     return result
@@ -89,24 +95,20 @@ def _match_secrets(
     settings: SecretsSettings,
     *,
     ignore: List[str],
-) -> SecretCollect:
-    content_results = (
-        get_secret_content_matcher(settings=settings.content)(
-            project_root=project_root,
-            ignore=ignore,
-        )
+) -> SecretMatches:
+    content_matches = (
+        get_secret_content_matcher(settings.content)
+        (project_root, ignore=ignore,)
     )
 
-    secret_file_results = (
-        get_secret_file_matcher(settings=settings.files)(
-            project_root=project_root,
-            ignore=ignore,
-        )
+    file_matches = (
+        get_secret_file_matcher(settings.files)
+        (project_root, ignore=ignore)
     )
 
-    result = SecretCollect(
-        content=content_results,
-        files=secret_file_results,
+    result = SecretMatches(
+        content=content_matches,
+        files=file_matches,
     )
 
     return result
@@ -130,35 +132,30 @@ def matches_task(
         project_root,
     )
 
-    docker_result = _match_docker(
+    docker_matches = _match_docker(
         project_root,
         docker_binary,
         matcher_settings.docker,
         ignore=ignore,
     )
 
-    requirement_results = (
-        get_requirements_matcher(settings=matcher_settings.requirements)(
-            project_root=project_root,
-            ignore=ignore,
-        )
+    requirement_matches = (
+        get_requirements_matcher(matcher_settings.requirements)
+        (project_root, ignore=ignore)
     )
 
-    nginx_results = (
-        get_nginx_matcher(settings=matcher_settings.nginx)(
-            project_root=project_root,
-            ignore=ignore,
-        )
+    nginx_matches = (
+        get_nginx_matcher(matcher_settings.nginx)
+        (project_root, ignore=ignore)
     )
 
-    environment_results = (
-        get_environment_matcher(settings=matcher_settings.environment)(
-            project_root=project_root,
-            ignore=ignore,
-        )
+    environment_matches = (
+        get_environment_matcher
+        (matcher_settings.environment)
+        (project_root, ignore=ignore)
     )
 
-    secret_result = _match_secrets(
+    secret_matches = _match_secrets(
         project_root,
         matcher_settings.secrets,
         ignore=ignore,
@@ -166,11 +163,11 @@ def matches_task(
 
     result = MatchesTaskResult(
         project=project_root,
-        requirements=requirement_results,
-        nginx=nginx_results,
-        environment=environment_results,
-        secrets=secret_result,
-        docker=docker_result,
+        requirements=requirement_matches,
+        nginx=nginx_matches,
+        environment=environment_matches,
+        secrets=secret_matches,
+        docker=docker_matches,
     )
 
     logger.info(
