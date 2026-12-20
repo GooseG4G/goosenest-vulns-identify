@@ -1,20 +1,19 @@
+from pathlib import Path
 from subprocess import SubprocessError
 
-from pathlib import Path
 from typing import List, Optional
 from pydantic import ValidationError
 
-from .. import DockerComposeMatcher
-
-from .models import (
-    DockerComposeConfigMatch,
-)
-
+from .models import DockerComposeConfigMatch
 from .settings import DockerComposeConfigMatcherSettings
+
+from .. import DockerComposeMatcher
 from ....models import MatchError
 
-
-__all__ = ["DockerComposeConfigMatcher", "get_docker_compose_config_matcher"]
+__all__ = [
+    "DockerComposeConfigMatcher",
+    "get_docker_compose_config_matcher",
+]
 
 
 class DockerComposeConfigMatcher(DockerComposeMatcher):

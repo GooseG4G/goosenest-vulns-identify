@@ -1,23 +1,29 @@
 from subprocess import SubprocessError
 from typing import Dict, List, Optional
 
+from .models import (
+    DockerComposeContainerMatch,
+    DockerComposeContainersMatch,
+)
+
+from .. import DockerComposeMatcher
+from ..config.models import DockerComposeConfigMatch
+
+from ...models import DockerMatchMount, DockerMatchPort
+
+from ....models import MatchError
+from ....packages.models import PackagesMatch
+from ....packages.packages import PackageMatcher
+
 from integrations.docker import get_docker
-from integrations.docker.compose.models import DockerComposeContainer
-from integrations.docker.enums import DockerPortProtocol
+
 from integrations.docker.models import (
     DockerContainerMount,
     DockerContainerNetworkSettings,
 )
 
-from ...models import DockerMatchMount, DockerMatchPort
-from .. import DockerComposeMatcher
-from ..config.models import DockerComposeConfigMatch
-
-from .models import DockerComposeContainerMatch, DockerComposeContainersMatch
-
-from ....models import MatchError
-from ....packages.models import PackagesMatch
-from ....packages.packages import PackageMatcher
+from integrations.docker.enums import DockerPortProtocol
+from integrations.docker.compose.models import DockerComposeContainer
 
 __all__ = [
     "DockerComposeContainersMatcher",
