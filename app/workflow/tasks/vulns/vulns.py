@@ -41,7 +41,13 @@ def _iter_requirement_packages(
     requirements: List[RequirementsMatch],
 ) -> Iterator[RequirementPackageItem]:
     for requirement_match in requirements:
+        if requirement_match.error is not None:
+            continue
+
         for package_match in requirement_match.packages:
+            if package_match.error is not None:
+                continue
+
             item = (
                 package_match, PackageManager.PIP,
                 requirement_match,
@@ -54,7 +60,6 @@ def _collect_requirement_packages(
     requirements: List[RequirementsMatch],
 ) -> VulnPackageByKey:
     sources: VulnSourcesByPackageKey = defaultdict(list)
-
     items = _iter_requirement_packages(requirements)
 
     for package, manager, requirement in items:
@@ -89,14 +94,26 @@ def _iter_dockerfile_packages(
     dockerfile_matches: List[DockerfileMatch],
 ) -> Iterator[DockerfilePackageItem]:
     for dockerfile_match in dockerfile_matches:
+        if dockerfile_match.error is not None:
+            continue
+
         for run_match in dockerfile_match.runs:
+            if run_match.error is not None:
+                continue
+
             metadata = [
-                (run_match.apt.packages, PackageManager.APT),
-                (run_match.pip.packages, PackageManager.PIP),
+                (run_match.apt, PackageManager.APT),
+                (run_match.pip, PackageManager.PIP),
             ]
 
-            for package_matches, package_manager in metadata:
-                for package_match in package_matches:
+            for packages_match, package_manager in metadata:
+                if packages_match.error is not None:
+                    continue
+
+                for package_match in packages_match.packages:
+                    if package_match.error is not None:
+                        continue
+
                     item = (
                         package_match, package_manager,
                         run_match, dockerfile_match,
@@ -109,7 +126,6 @@ def _collect_dockerfile_packages(
     dockerfile_matches: List[DockerfileMatch],
 ) -> VulnPackageByKey:
     sources: VulnSourcesByPackageKey = defaultdict(list)
-
     items = _iter_dockerfile_packages(dockerfile_matches)
 
     for package, manager, run, dockerfile in items:
@@ -148,12 +164,18 @@ def _iter_docker_image_packages(
             continue
 
         metadata = [
-            (image_match.apt.packages, PackageManager.APT),
-            (image_match.pip.packages, PackageManager.PIP),
+            (image_match.apt, PackageManager.APT),
+            (image_match.pip, PackageManager.PIP),
         ]
 
-        for package_matches, package_manager in metadata:
-            for package_match in package_matches:
+        for packages_match, package_manager in metadata:
+            if packages_match.error is not None:
+                continue
+
+            for package_match in packages_match.packages:
+                if package_match.error is not None:
+                    continue
+
                 item = (
                     package_match, package_manager,
                     image_match,
@@ -166,7 +188,6 @@ def _collect_docker_image_packages(
     image_matches: List[DockerImageMatch],
 ) -> VulnPackageByKey:
     sources: VulnSourcesByPackageKey = defaultdict(list)
-
     items = _iter_docker_image_packages(image_matches)
 
     for package, manager, image in items:
@@ -221,6 +242,9 @@ def _iter_docker_container_packages(
                     continue
 
                 for package_match in packages_match.packages:
+                    if package_match.error is not None:
+                        continue
+
                     item = (
                         package_match, package_manager,
                         container_match, compose_match,
@@ -233,13 +257,9 @@ def _collect_docker_container_packages(
     compose_container_matches: List[DockerComposeContainersMatch],
 ) -> VulnPackageByKey:
     sources: VulnSourcesByPackageKey = defaultdict(list)
-
     items = _iter_docker_container_packages(compose_container_matches)
 
     for package, manager, container_match, compose_match in items:
-        if package.error is not None:
-            continue
-
         if package.name is None:
             continue
 

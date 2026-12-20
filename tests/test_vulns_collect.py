@@ -21,6 +21,32 @@ from workflow.tasks.vulns.vulns import _collect_docker_packages, _collect_requir
 
 
 class VulnsCollectTests(unittest.TestCase):
+    def test_source_iterators_skip_errors_before_collecting_packages(self):
+        error = {"type": "ValueError", "message": "failed"}
+        invalid = {"name": "invalid", "version": "1", "error": error}
+        valid = {"name": "valid", "version": "1"}
+        requirements = [RequirementsMatch(packages=[
+            PackageDeclarationMatch(**invalid), PackageDeclarationMatch(**valid),
+        ])]
+        run = DockerfileRunMatch(
+            apt={"error": error, "packages": [valid]},
+            pip={"packages": [invalid, valid]},
+        )
+        image = DockerImageMatch(
+            image=DockerMatchImage.model_validate("python:3"),
+            apt={"error": error, "packages": [valid]},
+            pip={"packages": [invalid, valid]},
+        )
+        docker = DockerMatches(dockerfiles=[DockerfileMatch(runs=[run])], images=[image])
+
+        requirement_packages = _collect_requirement_packages(requirements)
+        docker_packages = _collect_docker_packages(docker)
+        key = ("valid", "1", PackageManager.PIP)
+
+        self.assertEqual(list(requirement_packages), [key])
+        self.assertEqual(list(docker_packages), [key])
+        self.assertEqual(len(docker_packages[key].sources), 2)
+
     def test_container_packages_preserve_sources_and_skip_errors(self):
         error = {"type": "ValueError", "message": "failed"}
         container = {
