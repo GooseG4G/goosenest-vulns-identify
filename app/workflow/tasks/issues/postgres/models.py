@@ -1,23 +1,29 @@
-from pathlib import Path
-from typing import Optional
-
+from typing import List, Tuple
 from pydantic import BaseModel, Field
 
-__all__ = ["PostgresIssue"]
+from .enums import PostgresIssueType
+from workflow.matchers.models import MatchResult
+
+__all__ = [
+    "PostgresTaskIssue",
+    "PostgresTaskResult",
+]
 
 
-class PostgresIssue(BaseModel):
-    path: Optional[Path] = Field(
-        default=None,
-        description="Compose configuration path, when available",
-    )
-
-    service: str = Field(
+class PostgresTaskIssue(BaseModel):
+    type: PostgresIssueType = Field(
         ...,
-        description="Compose service name",
+        description="PostgreSQL configuration issue type",
     )
 
-    container: Optional[str] = Field(
-        default=None,
-        description="Container name, when checking a running container",
+    sources: List[Tuple[MatchResult, ...]] = Field(
+        default_factory=list,
+        description="Sources where the issue was found",
+    )
+
+
+class PostgresTaskResult(BaseModel):
+    issues: List[PostgresTaskIssue] = Field(
+        default_factory=list,
+        description="PostgreSQL configuration issues",
     )

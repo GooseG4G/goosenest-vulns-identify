@@ -18,7 +18,7 @@ from ..packages.versions.models import PackageVersionResult
 from ..images.versions.models import ImageVersionResult
 from ..issues.nginx.models import NginxTaskResult
 from ..issues.nginx.enums import NginxIssueType
-from ..issues.postgres.models import PostgresIssue
+from ..issues.postgres.models import PostgresTaskResult
 from ..services.models import ServiceTaskResult
 from ..git.models import GitTaskResult
 
@@ -152,7 +152,7 @@ def report_task(
     vulns: List[VulnResult],
     *,
     issues: Optional[List[NginxTaskResult]] = None,
-    postgres_issues: Optional[List[PostgresIssue]] = None,
+    postgres_issues: Optional[PostgresTaskResult] = None,
     services: Optional[List[ServiceTaskResult]] = None,
     package_versions: Optional[List[PackageVersionResult]] = None,
     image_versions: Optional[List[ImageVersionResult]] = None,
@@ -166,7 +166,7 @@ def report_task(
         lines.append("")
         lines.append(formatted)
 
-    if issues or postgres_issues:
+    if issues or (postgres_issues and postgres_issues.issues):
         lines.extend(["", "# Недостатки конфигурации"])
 
         descriptions = {
@@ -203,14 +203,13 @@ def report_task(
 
                     lines.append(f"  - {compose_path}")
 
-        for issue in postgres_issues or []:
-            location = escape(issue.path.as_posix()) if issue.path is not None else "Unknown"
-            source = f"{location} ({escape(issue.service)})"
+        if postgres_issues is not None:
+            for issue in postgres_issues.issues:
+                lines.extend(["", "- **postgres_trust**: POSTGRES_HOST_AUTH_METHOD=trust"])
 
-            if issue.container is not None:
-                source = f"{source} — container: {escape(issue.container)}"
-
-            lines.append(f"- **postgres_trust**: POSTGRES_HOST_AUTH_METHOD=trust ({source})")
+                for source in issue.sources:
+                    formatted = _format_source(source)
+                    lines.append(f"  {formatted}")
 
     if package_versions or image_versions:
         lines.extend(["", "# Незакреплённые версии"])
@@ -226,7 +225,7 @@ def report_task(
             lines.extend(["", "</details>"])
 
     if services:
-        if not issues and not postgres_issues:
+        if not issues and not (postgres_issues and postgres_issues.issues):
             lines.extend(["", "# Недостатки конфигурации"])
 
         for service in services:

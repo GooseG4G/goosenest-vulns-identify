@@ -1,63 +1,147 @@
-from typing import List
+from collections import defaultdict
+from pathlib import Path
+from typing import Iterator, List
 
-from .models import PostgresIssue
+from .enums import PostgresIssueType
+from .models import PostgresTaskIssue, PostgresTaskResult
+from .types import PostgresIssueItem, PostgresSourcesByIssue
 
-from ...matches.models import MatchesTaskResult
+from ...matches.models import DockerComposeMatches, MatchesTaskResult
+
+from workflow.matchers.docker.compose.config.models import DockerComposeConfigMatch
 
 __all__ = ["postgres_issue_task"]
 
 
-def postgres_issue_task(matches_result: MatchesTaskResult) -> List[PostgresIssue]:
-    results: List[PostgresIssue] = []
-
-    for config_match in matches_result.docker.compose.configs:
-        if config_match.error is not None:
+def _iter_config_issues(
+    compose_matches: List[DockerComposeConfigMatch],
+) -> Iterator[PostgresIssueItem]:
+    for compose_match in compose_matches:
+        if compose_match.error is not None:
             continue
 
-        for service_name, service_match in config_match.services.items():
+        service_matches = compose_match.services.values()
+
+        for service_match in service_matches:
             if service_match.error is not None:
                 continue
 
-            if service_match.image is None or service_match.image.name != "postgres":
+            item = (
+                service_match.image,
+                service_match.environment,
+                (compose_match, service_match),
+            )
+
+            yield item
+
+
+def _iter_container_issues(
+    project_root: Path,
+    *,
+    compose_matches: DockerComposeMatches,
+) -> Iterator[PostgresIssueItem]:
+    for config_match in compose_matches.configs:
+        if config_match.error is not None:
+            continue
+
+        if config_match.path is None:
+            continue
+
+        config_path = (project_root / config_match.path).resolve()
+
+        for containers_match in compose_matches.containers:
+            if containers_match.error is not None:
                 continue
 
-            if service_match.environment.get("POSTGRES_HOST_AUTH_METHOD") == "trust":
-                result = PostgresIssue(
-                    path=config_match.path,
-                    service=service_name,
+            if containers_match.path is None:
+                continue
+
+            containers_path = (project_root / containers_match.path).resolve()
+
+            if containers_path != config_path:
+                continue
+
+            for container_match in containers_match.containers:
+                if container_match.error is not None:
+                    continue
+
+                if container_match.container is None:
+                    continue
+
+                service_name = container_match.container.service
+                service_match = config_match.services.get(service_name)
+
+                if service_match is None:
+                    continue
+
+                if service_match.error is not None:
+                    continue
+
+                item = (
+                    service_match.image,
+                    container_match.environment,
+                    (containers_match, container_match),
                 )
 
-                results.append(result)
+                yield item
 
-            if config_match.path is None:
-                continue
 
-            for compose_match in matches_result.docker.compose.containers:
-                if compose_match.error is not None or compose_match.path is None:
-                    continue
+def _get_postgres_issues(
+    items: Iterator[PostgresIssueItem],
+) -> PostgresSourcesByIssue:
+    results: PostgresSourcesByIssue = defaultdict(list)
 
-                if compose_match.path.resolve() != config_match.path.resolve():
-                    continue
+    for image, environment, source in items:
+        if image is None:
+            continue
 
-                for container_match in compose_match.containers:
-                    if container_match.error is not None:
-                        continue
+        if image.name != "postgres":
+            continue
 
-                    if container_match.container is None:
-                        continue
+        if environment.get("POSTGRES_HOST_AUTH_METHOD") != "trust":
+            continue
 
-                    if container_match.container.service != service_name:
-                        continue
+        issue_type = PostgresIssueType.TRUST_AUTHENTICATION
 
-                    if container_match.environment.get("POSTGRES_HOST_AUTH_METHOD") != "trust":
-                        continue
+        if source in results[issue_type]:
+            continue
 
-                    result = PostgresIssue(
-                        path=compose_match.path,
-                        service=service_name,
-                        container=container_match.container.name,
-                    )
-
-                    results.append(result)
+        results[issue_type].append(source)
 
     return results
+
+
+def postgres_issue_task(matches_result: MatchesTaskResult) -> PostgresTaskResult:
+    sources: PostgresSourcesByIssue = defaultdict(list)
+
+    config_items = _iter_config_issues(
+        matches_result.docker.compose.configs,
+    )
+
+    config_sources = _get_postgres_issues(config_items)
+
+    for issue_type, items in config_sources.items():
+        sources[issue_type].extend(items)
+
+    container_items = _iter_container_issues(
+        matches_result.project.resolve(),
+        compose_matches=matches_result.docker.compose,
+    )
+
+    container_sources = _get_postgres_issues(container_items)
+
+    for issue_type, items in container_sources.items():
+        sources[issue_type].extend(items)
+
+    issues: List[PostgresTaskIssue] = []
+
+    for issue_type, items in sources.items():
+        issue = PostgresTaskIssue(
+            type=issue_type,
+            sources=items,
+        )
+
+        issues.append(issue)
+
+    result = PostgresTaskResult(issues=issues)
+    return result
