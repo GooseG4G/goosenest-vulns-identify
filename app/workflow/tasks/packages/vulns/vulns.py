@@ -12,7 +12,7 @@ from .types import (
     DockerContainerPackageItem,
 )
 
-from ..matches.models import MatchesTaskResult, DockerMatches
+from ...matches.models import MatchesTaskResult, DockerMatches
 
 from integrations.osv.query.models import (
     OsvQueryPackage,

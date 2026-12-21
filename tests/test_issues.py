@@ -8,8 +8,8 @@ from workflow.matchers.docker.compose.config.models import DockerComposeConfigMa
 from workflow.matchers.docker.dockerfile.models import DockerfileMatch
 from workflow.matchers.requirements.models import RequirementsMatch
 from workflow.tasks.matches.models import MatchesTaskResult, DockerMatches
-from workflow.tasks.versions.packages import package_versions_task
-from workflow.tasks.versions.images import image_versions_task
+from workflow.tasks.packages.versions import package_versions_task
+from workflow.tasks.images.versions import image_versions_task
 from workflow.tasks.reports.reports import report_task
 
 

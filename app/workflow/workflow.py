@@ -2,9 +2,9 @@ from .settings.settings import WorkflowSettings
 
 from workflow.tasks.matches import matches_task
 from workflow.tasks.reports import report_task
-from workflow.tasks.vulns import vulns_task
-from workflow.tasks.versions.packages import package_versions_task
-from workflow.tasks.versions.images import image_versions_task
+from workflow.tasks.packages.vulns import vulns_task
+from workflow.tasks.packages.versions import package_versions_task
+from workflow.tasks.images.versions import image_versions_task
 from workflow.tasks.nginx import nginx_task
 from workflow.tasks.services import services_task
 from workflow.tasks.git import git_task

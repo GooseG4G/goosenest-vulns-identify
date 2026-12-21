@@ -13,10 +13,9 @@ from workflow.matchers.docker.compose.config.models import DockerComposeServiceM
 from workflow.matchers.docker.compose.containers.models import DockerComposeContainerMatch
 from workflow.matchers.secrets.content.models import SecretsContentMatch
 
-from ..vulns.models import VulnPackage, VulnResult
-from ..models import IssueResult
-from ..versions.packages.models import PackageVersionResult
-from ..versions.images.models import ImageVersionResult
+from ..packages.vulns.models import VulnPackage, VulnResult
+from ..packages.versions.models import PackageVersionResult
+from ..images.versions.models import ImageVersionResult
 from ..nginx.models import NginxIssue
 from ..services.models import ServiceTaskResult
 from ..git.models import GitTaskResult
@@ -150,7 +149,7 @@ def _format_git_secrets(secrets: List[SecretsContentMatch]) -> List[str]:
 def report_task(
     vulns: List[VulnResult],
     *,
-    issues: Optional[List[IssueResult]] = None,
+    issues: Optional[List[NginxIssue]] = None,
     services: Optional[List[ServiceTaskResult]] = None,
     package_versions: Optional[List[PackageVersionResult]] = None,
     image_versions: Optional[List[ImageVersionResult]] = None,

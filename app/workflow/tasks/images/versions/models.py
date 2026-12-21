@@ -1,5 +1,4 @@
 from typing import List, Tuple
-
 from pydantic import BaseModel, Field
 
 from workflow.matchers.models import MatchResult

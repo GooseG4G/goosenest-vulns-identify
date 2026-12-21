@@ -2,20 +2,20 @@ from collections import defaultdict
 from typing import Iterator, List
 
 from .models import PackageVersionResult
-from .types import DockerfilePackageItem, PackageVersionSourcesByKey, RequirementItem
+from .types import DockerfilePackageItem, PackageVersionSourcesByKey, RequirementPackageItem
 
 from ...matches.models import MatchesTaskResult
 
-from workflow.matchers.docker.dockerfile.models import DockerfileMatch
 from workflow.matchers.packages.enums import PackageManager
 from workflow.matchers.requirements.models import RequirementsMatch
+from workflow.matchers.docker.dockerfile.models import DockerfileMatch
 
 __all__ = ["package_versions_task"]
 
 
 def _iter_requirement_packages(
     requirements_matches: List[RequirementsMatch],
-) -> Iterator[RequirementItem]:
+) -> Iterator[RequirementPackageItem]:
     for requirements_match in requirements_matches:
         for package_match in requirements_match.packages:
             yield package_match, requirements_match

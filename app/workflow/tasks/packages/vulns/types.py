@@ -7,9 +7,13 @@ from workflow.matchers.packages.enums import PackageManager
 from workflow.matchers.packages.models import PackageMatch
 from workflow.matchers.packages.declarations.models import PackageDeclarationMatch
 
+from workflow.matchers.docker.compose.containers.models import (
+    DockerComposeContainerMatch,
+    DockerComposeContainersMatch,
+)
+
 from workflow.matchers.docker.images.models import DockerImageMatch
 from workflow.matchers.docker.dockerfile.models import DockerfileMatch, DockerfileRunMatch
-from workflow.matchers.docker.compose.containers.models import DockerComposeContainerMatch, DockerComposeContainersMatch
 
 from workflow.matchers.requirements.models import RequirementsMatch
 

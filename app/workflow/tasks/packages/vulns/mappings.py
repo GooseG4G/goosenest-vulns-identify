@@ -1,5 +1,5 @@
-from workflow.matchers.packages.enums import PackageManager
 from integrations.osv.enums import OsvPackageEcosystem
+from workflow.matchers.packages.enums import PackageManager
 
 __all__ = ["OSV_PACKAGE_ECOSYSTEM_BY_MANAGER"]
 
