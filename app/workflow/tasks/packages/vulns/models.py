@@ -4,12 +4,12 @@ from pydantic import BaseModel, Field
 from workflow.matchers.models import MatchResult
 
 __all__ = [
-    "VulnPackage",
-    "VulnResult",
+    "VulnTaskPackage",
+    "PackageVulnResult",
 ]
 
 
-class VulnPackage(BaseModel):
+class VulnTaskPackage(BaseModel):
     name: str = Field(
         ...,
         description="Package name",
@@ -26,7 +26,7 @@ class VulnPackage(BaseModel):
     )
 
 
-class VulnResult(BaseModel):
+class PackageVulnResult(BaseModel):
     id: str = Field(
         ...,
         description="Vulnerability identifier",
@@ -42,7 +42,7 @@ class VulnResult(BaseModel):
         description="Detailed vulnerability description",
     )
 
-    packages: List[VulnPackage] = Field(
+    packages: List[VulnTaskPackage] = Field(
         default_factory=list,
         description="Packages affected by the vulnerability",
     )

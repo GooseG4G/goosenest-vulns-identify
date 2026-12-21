@@ -9,7 +9,10 @@ from workflow.matchers.docker.compose.config.models import DockerComposeConfigMa
 from workflow.matchers.nginx import get_nginx_matcher
 from workflow.tasks.matches.models import MatchesTaskResult, DockerMatches
 from workflow.tasks.issues.nginx import nginx_issue_task
-from workflow.tasks.reports import report_task
+from workflow.reports import report_task
+from workflow.reports.issues.nginx import _format_nginx_source
+from workflow.matchers.docker.compose.config.models import DockerComposeServiceMatch
+from workflow.matchers.nginx.models import NginxMatch
 
 
 class NginxTaskTests(unittest.TestCase):
@@ -48,9 +51,24 @@ class NginxTaskTests(unittest.TestCase):
             self.assertEqual(len(results[0].issues), 1)
             self.assertEqual(results[0].issues[0].line, 1)
             self.assertEqual(results[0].issues[0].sources[0][1].name, "web")
-            report = report_task([], issues=results)
-            self.assertIn("site.conf:1", report)
-            self.assertIn("docker-compose.yml (web)", report)
+            report = report_task(results)
+            self.assertIn("site.conf", report)
+            self.assertIn("Строка 1", report)
+            self.assertIn("HTTP без обнаруженного перенаправления на HTTPS", report)
+            self.assertIn("Используется:", report)
+            self.assertIn("docker-compose.yml, сервис web", report)
+
+    def test_format_source_with_missing_fields(self):
+        nginx = NginxMatch()
+        compose = DockerComposeConfigMatch()
+        service = DockerComposeServiceMatch(name="web")
+
+        self.assertEqual(_format_nginx_source((compose, service, nginx)), "- сервис web")
+        self.assertEqual(_format_nginx_source((DockerComposeConfigMatch(path="compose.yml"), DockerComposeServiceMatch(), nginx)), "- compose.yml")
+        self.assertIsNone(_format_nginx_source((compose, DockerComposeServiceMatch(), nginx)))
+
+        with self.assertRaises(ValueError):
+            _format_nginx_source((compose, service))
 
     def test_unmounted_config_is_not_checked(self):
         with tempfile.TemporaryDirectory() as directory:

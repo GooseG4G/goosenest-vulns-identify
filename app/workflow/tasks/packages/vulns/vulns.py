@@ -3,7 +3,7 @@ from httpx import AsyncClient
 from collections import defaultdict
 from typing import DefaultDict, Dict, Iterator, List, Set, Tuple
 
-from .models import VulnPackage, VulnResult
+from .models import VulnTaskPackage, PackageVulnResult
 from .mappings import OSV_PACKAGE_ECOSYSTEM_BY_MANAGER
 
 from .types import (
@@ -79,7 +79,7 @@ def _collect_requirement_packages(
     for key, values in sources.items():
         name, version, _ = key
 
-        package = VulnPackage(
+        package = VulnTaskPackage(
             name=name,
             version=version,
             sources=values,
@@ -145,7 +145,7 @@ def _collect_dockerfile_packages(
     for key, values in sources.items():
         name, version, _ = key
 
-        package = VulnPackage(
+        package = VulnTaskPackage(
             name=name,
             version=version,
             sources=values,
@@ -207,7 +207,7 @@ def _collect_docker_image_packages(
     for key, values in sources.items():
         name, version, _ = key
 
-        package = VulnPackage(
+        package = VulnTaskPackage(
             name=name,
             version=version,
             sources=values,
@@ -276,7 +276,7 @@ def _collect_docker_container_packages(
     for key, values in sources.items():
         name, version, _ = key
 
-        package = VulnPackage(
+        package = VulnTaskPackage(
             name=name,
             version=version,
             sources=values,
@@ -319,7 +319,7 @@ def _collect_docker_packages(docker_matches: DockerMatches) -> VulnPackageByKey:
     for key, values in sources.items():
         name, version, _ = key
 
-        package = VulnPackage(
+        package = VulnTaskPackage(
             name=name,
             version=version,
             sources=values,
@@ -415,7 +415,7 @@ async def _fetch_osv_queries(
     return query_responses
 
 
-async def _fetch_osv_vulns(packages: VulnPackageByKey) -> List[VulnResult]:
+async def _fetch_osv_vulns(packages: VulnPackageByKey) -> List[PackageVulnResult]:
     keys = sorted(packages)
     indexes: List[int] = []
 
@@ -450,7 +450,7 @@ async def _fetch_osv_vulns(packages: VulnPackageByKey) -> List[VulnResult]:
         queries=query_requests
     )
 
-    results: Dict[str, VulnResult] = {}
+    results: Dict[str, PackageVulnResult] = {}
     query_items = zip(indexes, query_responses, strict=True)
 
     for index, query_response in query_items:
@@ -473,7 +473,7 @@ async def _fetch_osv_vulns(packages: VulnPackageByKey) -> List[VulnResult]:
                 .model_validate(data)
             )
 
-            result = VulnResult(
+            result = PackageVulnResult(
                 id=vuln.id,
                 summary=vuln.summary,
                 details=vuln.details,
@@ -485,7 +485,7 @@ async def _fetch_osv_vulns(packages: VulnPackageByKey) -> List[VulnResult]:
     return [*results.values()]
 
 
-async def vulns_task(matches_result: MatchesTaskResult) -> List[VulnResult]:
+async def vulns_task(matches_result: MatchesTaskResult) -> List[PackageVulnResult]:
     sources: VulnSourcesByPackageKey = defaultdict(list)
 
     docker_packages = (
@@ -509,7 +509,7 @@ async def vulns_task(matches_result: MatchesTaskResult) -> List[VulnResult]:
     for key, values in sources.items():
         name, version, _ = key
 
-        package = VulnPackage(
+        package = VulnTaskPackage(
             name=name,
             version=version,
             sources=values,

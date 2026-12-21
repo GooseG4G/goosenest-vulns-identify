@@ -9,7 +9,7 @@ from workflow.matchers.docker.compose.config.models import DockerComposeConfigMa
 from workflow.matchers.secrets.content.models import SecretMatchContent, SecretsContentMatch
 from workflow.matchers.secrets.files.models import SecretFileMatch
 from workflow.tasks.matches.models import MatchesTaskResult, DockerMatches, SecretMatches
-from workflow.tasks.reports import report_task
+from workflow.reports import report_task
 from dataclasses import dataclass, field
 from unittest.mock import patch
 
@@ -126,9 +126,9 @@ class ServicesTaskTests(unittest.TestCase):
             self.assertEqual(checks[1].secrets.access.mounts, {secret})
             self.assertEqual(checks[1].secrets.permissions.mounts, {secret})
             self.assertEqual(checks[1].source[1].container.name, "web-1")
-            report = report_task([], services=results)
-            self.assertIn("container: web-1", report)
-            self.assertIn("container: web-2", report)
+            report = report_task(results)
+            self.assertIn("Контейнер: web-1", report)
+            self.assertIn("Контейнер: web-2", report)
             self.assertNotIn("secret_environment**: secret", report)
 
     def test_automatic_published_port_is_not_allowed_by_default(self):
@@ -184,8 +184,9 @@ class ServicesTaskTests(unittest.TestCase):
             self.assertEqual(service.secrets.access.environment, {"API_TOKEN"})
             self.assertEqual(service.secrets.permissions.mounts, {secret})
             self.assertEqual(service.secrets.access.mounts, set())
-            report = report_task([], services=result)
-            self.assertIn("81:80/tcp", report)
+            report = report_task(result)
+            self.assertIn("порт 81/tcp", report)
+            self.assertIn("Порт контейнера: 80", report)
             self.assertIn("API_TOKEN", report)
             self.assertNotIn("value", report)
 
@@ -216,9 +217,9 @@ class ServicesTaskTests(unittest.TestCase):
         self.assertEqual(service.secrets.access.mounts, {secret})
         self.assertEqual(service.secrets.permissions.mounts, {secret})
 
-        report = report_task([], services=result)
-        self.assertIn("secret_mount**", report)
-        self.assertIn("secret_mount_writable**", report)
+        report = report_task(result)
+        self.assertIn("Не разрешено монтирование файла", report)
+        self.assertIn("смонтирован с доступом на запись", report)
 
     def test_allowed_read_only_secret_has_no_findings(self):
         root = Path(".").resolve()

@@ -4,7 +4,7 @@ from pathlib import Path
 
 from integrations.git import Git
 from workflow.tasks.git.git import git_task
-from workflow.tasks.reports import report_task
+from workflow.reports import report_task
 from workflow.tasks.matches.models import MatchesTaskResult, SecretMatches
 from workflow.matchers.secrets.content import get_secret_content_matcher
 from workflow.matchers.secrets.files import get_secret_file_matcher
@@ -81,11 +81,12 @@ class GitTaskTests(unittest.TestCase):
             self.assertNotIn(Path("candidate.key"), [item.path for item in result.secrets])
             self.assertEqual([item.path for item in result.history[0].secrets], [Path("app.py"), Path("secret.key")])
 
-            report = report_task([], git=result)
+            report = report_task([result])
             self.assertIn("Ветвь: main", report)
             self.assertIn(result.history[0].id, report)
             self.assertIn("secret.key", report)
-            self.assertIn("app.py:1", report)
+            self.assertIn("### app.py", report)
+            self.assertIn("строка 1", report)
             self.assertNotIn("untracked-secret.key", report)
 
     def test_clone_depth_and_history_do_not_modify_project(self):

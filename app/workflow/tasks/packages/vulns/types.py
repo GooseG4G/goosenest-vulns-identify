@@ -1,6 +1,6 @@
 from typing import DefaultDict, Dict, List, Tuple, TypeAlias
 
-from .models import VulnPackage
+from .models import VulnTaskPackage
 
 from workflow.matchers.models import MatchResult
 from workflow.matchers.packages.enums import PackageManager
@@ -35,7 +35,7 @@ VulnPackageKey: TypeAlias = Tuple[
 
 VulnPackageByKey: TypeAlias = Dict[
     VulnPackageKey,
-    VulnPackage
+    VulnTaskPackage
 ]
 
 VulnSourcesByPackageKey: TypeAlias = DefaultDict[

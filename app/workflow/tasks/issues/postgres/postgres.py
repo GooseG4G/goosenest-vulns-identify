@@ -3,7 +3,7 @@ from pathlib import Path
 from typing import Iterator, List
 
 from .enums import PostgresIssueType
-from .models import PostgresTaskIssue, PostgresTaskResult
+from .models import PostgresTaskIssue, PostgresIssueResult
 from .types import PostgresIssueItem, PostgresSourcesByIssue
 
 from ...matches.models import DockerComposeMatches, MatchesTaskResult
@@ -111,7 +111,7 @@ def _get_postgres_issues(
     return results
 
 
-def postgres_issue_task(matches_result: MatchesTaskResult) -> PostgresTaskResult:
+def postgres_issue_task(matches_result: MatchesTaskResult) -> PostgresIssueResult:
     sources: PostgresSourcesByIssue = defaultdict(list)
 
     config_items = _iter_config_issues(
@@ -143,5 +143,5 @@ def postgres_issue_task(matches_result: MatchesTaskResult) -> PostgresTaskResult
 
         issues.append(issue)
 
-    result = PostgresTaskResult(issues=issues)
+    result = PostgresIssueResult(issues=issues)
     return result

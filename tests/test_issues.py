@@ -10,7 +10,7 @@ from workflow.matchers.requirements.models import RequirementsMatch
 from workflow.tasks.matches.models import MatchesTaskResult, DockerMatches
 from workflow.tasks.packages.versions import package_versions_task
 from workflow.tasks.images.versions import image_versions_task
-from workflow.tasks.reports.reports import report_task
+from workflow.reports.reports import report_task
 
 
 class IssueTests(unittest.TestCase):
@@ -69,7 +69,18 @@ class IssueTests(unittest.TestCase):
         self.assertEqual([type(source[0]).__name__ for source in image.sources], ["DockerfileMatch", "DockerComposeConfigMatch"])
         self.assertEqual(image.sources[1][1].name, "web")
         self.assertIs(image.sources[1][0], compose)
-        self.assertIn("requirements.txt:2", report_task([], package_versions=packages, image_versions=images))
+        report = report_task([*packages, *images])
+        self.assertIn("requirements.txt:2", report)
+        self.assertIn("- Dockerfile:1 – python:latest", report)
+        self.assertIn("- compose.yml, сервис web – образ python", report)
+
+    def test_image_report_rejects_invalid_source(self):
+        from workflow.tasks.images.versions.models import ImageVersionResult
+
+        image = ImageVersionResult(name="python", sources=[(DockerfileMatch(),)])
+
+        with self.assertRaises(ValueError):
+            report_task([image])
 
 
 if __name__ == "__main__":

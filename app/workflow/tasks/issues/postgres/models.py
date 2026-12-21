@@ -6,7 +6,7 @@ from workflow.matchers.models import MatchResult
 
 __all__ = [
     "PostgresTaskIssue",
-    "PostgresTaskResult",
+    "PostgresIssueResult",
 ]
 
 
@@ -22,7 +22,7 @@ class PostgresTaskIssue(BaseModel):
     )
 
 
-class PostgresTaskResult(BaseModel):
+class PostgresIssueResult(BaseModel):
     issues: List[PostgresTaskIssue] = Field(
         default_factory=list,
         description="PostgreSQL configuration issues",

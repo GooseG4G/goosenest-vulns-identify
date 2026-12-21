@@ -3,10 +3,22 @@ from pathlib import Path
 
 from workflow.tasks.issues.postgres import postgres_issue_task
 from workflow.tasks.matches.models import MatchesTaskResult
-from workflow.tasks.reports import report_task
+from workflow.reports import report_task
+from workflow.reports.issues.postgres import _format_postgres_source
+from workflow.matchers.docker.compose.config.models import DockerComposeConfigMatch, DockerComposeServiceMatch
+from workflow.matchers.docker.compose.containers.models import DockerComposeContainersMatch, DockerComposeContainerMatch
 
 
 class PostgresIssueTaskTests(unittest.TestCase):
+    def test_source_with_missing_fields(self):
+        config = DockerComposeConfigMatch()
+        service = DockerComposeServiceMatch(name="db")
+        self.assertEqual(_format_postgres_source((config, service)), "- сервис db")
+        self.assertIsNone(_format_postgres_source((config, DockerComposeServiceMatch())))
+        self.assertIsNone(_format_postgres_source((DockerComposeContainersMatch(), DockerComposeContainerMatch())))
+        with self.assertRaises(ValueError):
+            _format_postgres_source((config, DockerComposeContainerMatch()))
+
     def test_config_and_container_are_checked_independently(self):
         root = Path(".").resolve()
         matches = MatchesTaskResult(
@@ -80,9 +92,9 @@ class PostgresIssueTaskTests(unittest.TestCase):
         self.assertEqual(len(results.issues[0].sources), 2)
         self.assertEqual(results.issues[0].sources[0][1].name, "db")
         self.assertEqual(results.issues[0].sources[1][1].container.name, "db-1")
-        report = report_task([], postgres_issues=results)
+        report = report_task([results])
         self.assertIn("POSTGRES_HOST_AUTH_METHOD=trust", report)
-        self.assertIn("container: db-1", report)
+        self.assertIn("контейнер db-1", report)
 
     def test_skips_other_compose_and_failed_matches(self):
         path = Path("docker-compose.yml").resolve()

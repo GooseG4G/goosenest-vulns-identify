@@ -7,7 +7,7 @@ from workflow.matchers.models import MatchResult
 
 __all__ = [
     "NginxTaskIssue",
-    "NginxTaskResult",
+    "NginxIssueResult",
 ]
 
 
@@ -28,7 +28,7 @@ class NginxTaskIssue(BaseModel):
     )
 
 
-class NginxTaskResult(BaseModel):
+class NginxIssueResult(BaseModel):
     path: Path = Field(
         ...,
         description="Nginx configuration file path",

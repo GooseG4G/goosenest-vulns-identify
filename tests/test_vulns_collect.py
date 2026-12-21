@@ -8,6 +8,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "app"))
 
 from integrations.osv.query.models import OsvQueryResponse
 from workflow.matchers.packages.enums import PackageManager
+from workflow.matchers.packages.models import PackageMatch
 from workflow.matchers.docker.dockerfile.models import DockerfileRunMatch, DockerfileMatch
 from workflow.matchers.docker.images.models import DockerImageMatch
 from workflow.matchers.docker.compose.containers.models import DockerComposeContainerMatch, DockerComposeContainersMatch
@@ -15,12 +16,25 @@ from workflow.matchers.docker.models import DockerMatchImage
 from workflow.matchers.packages.declarations.models import PackageDeclarationMatch
 from workflow.matchers.requirements.models import RequirementsMatch
 from workflow.tasks.matches.models import MatchesTaskResult, DockerMatches, DockerComposeMatches
-from workflow.tasks.reports.reports import _format_source
-from workflow.tasks.packages.vulns.models import VulnPackage
+from workflow.reports.packages.vulns import _format_package_source
+from workflow.tasks.packages.vulns.models import VulnTaskPackage
 from workflow.tasks.packages.vulns.vulns import _collect_docker_packages, _collect_requirement_packages, _fetch_osv_vulns, vulns_task
 
 
 class VulnsCollectTests(unittest.TestCase):
+    def test_formats_package_sources(self):
+        package = PackageDeclarationMatch(reference="requests==2.0", line=4)
+        run = DockerfileRunMatch(line=7)
+        image = DockerImageMatch(image=DockerMatchImage.model_validate("python:3"))
+
+        self.assertEqual(_format_package_source((RequirementsMatch(path="requirements.txt"), package)), "- requirements.txt:4 – requests==2.0")
+        self.assertEqual(_format_package_source((DockerfileMatch(path="Dockerfile"), run, package)), "- Dockerfile:7 – requests==2.0")
+        self.assertEqual(_format_package_source((image, PackageMatch())), "- образ: python:3")
+        self.assertIsNone(_format_package_source((DockerImageMatch(), PackageMatch())))
+        self.assertIsNone(_format_package_source((RequirementsMatch(), PackageDeclarationMatch())))
+        with self.assertRaises(ValueError):
+            _format_package_source((image,))
+
     def test_source_iterators_skip_errors_before_collecting_packages(self):
         error = {"type": "ValueError", "message": "failed"}
         invalid = {"name": "invalid", "version": "1", "error": error}
@@ -87,13 +101,13 @@ class VulnsCollectTests(unittest.TestCase):
         self.assertEqual(len(sources), 3)
         self.assertEqual(sources[0][1].container.name, "web-1")
         self.assertEqual(sources[1][1].container.name, "web-2")
-        self.assertEqual(_format_source(sources[0]), "- compose.yml (web) — container: web-1")
+        self.assertEqual(_format_package_source(sources[0]), "- compose.yml, сервис web – контейнер web-1")
         self.assertIsInstance(sources[2][0], RequirementsMatch)
 
     def test_fetch_groups_packages_by_vulnerability(self):
         packages = {
-            ("first", "1", PackageManager.PIP): VulnPackage(name="first", version="1"),
-            ("second", "2", PackageManager.PIP): VulnPackage(name="second", version="2"),
+            ("first", "1", PackageManager.PIP): VulnTaskPackage(name="first", version="1"),
+            ("second", "2", PackageManager.PIP): VulnTaskPackage(name="second", version="2"),
         }
         responses = [OsvQueryResponse(vulns=[{"id": "OSV-1"}]) for _ in packages]
         detail = Mock()

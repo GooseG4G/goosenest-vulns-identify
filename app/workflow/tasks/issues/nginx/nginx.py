@@ -2,7 +2,7 @@ from collections import defaultdict
 from pathlib import Path
 from typing import Dict, Iterator, List, Optional, Tuple
 
-from .models import NginxTaskIssue, NginxTaskResult
+from .models import NginxTaskIssue, NginxIssueResult
 from .enums import NginxIssueType
 from .types import NginxSourceItem, NginxSourcesByPath
 
@@ -291,7 +291,7 @@ def _get_nginx_sources(
     return results
 
 
-def nginx_issue_task(matches_result: MatchesTaskResult) -> List[NginxTaskResult]:
+def nginx_issue_task(matches_result: MatchesTaskResult) -> List[NginxIssueResult]:
     project_root = matches_result.project.resolve()
 
     sources_by_path = _get_nginx_sources(
@@ -332,7 +332,7 @@ def nginx_issue_task(matches_result: MatchesTaskResult) -> List[NginxTaskResult]
 
         matches_by_path[config_path] = nginx_match
 
-    results: List[NginxTaskResult] = []
+    results: List[NginxIssueResult] = []
 
     for config_path, nginx_match in matches_by_path.items():
         issues = _get_nginx_issues(
@@ -343,7 +343,7 @@ def nginx_issue_task(matches_result: MatchesTaskResult) -> List[NginxTaskResult]
         if not issues:
             continue
 
-        result = NginxTaskResult(
+        result = NginxIssueResult(
             path=config_path,
             issues=issues,
         )
