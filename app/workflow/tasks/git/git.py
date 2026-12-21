@@ -84,25 +84,27 @@ def _get_git_commit(
     *,
     matcher_settings: SecretContentMatcherSettings,
     ignore: List[str],
-) -> GitTaskCommit:
+) -> Optional[GitTaskCommit]:
     clone.checkout(commit)
 
-    snapshot_root = clone.root
-    secrets: List[SecretsContentMatch] = []
+    if not clone.root.is_dir():
+        return None
 
-    if snapshot_root.is_dir():
-        content = get_secret_content_matcher(matcher_settings)(
-            snapshot_root,
-            ignore=ignore,
-        )
+    content = get_secret_content_matcher(matcher_settings)(
+        clone.root,
+        ignore=ignore,
+    )
 
-        tracked_paths = clone.tracked()
+    tracked_paths = clone.tracked()
 
-        secrets = _get_git_secrets(
-            snapshot_root,
-            content_matches=content,
-            tracked_paths=tracked_paths,
-        )
+    secrets = _get_git_secrets(
+        clone.root,
+        content_matches=content,
+        tracked_paths=tracked_paths,
+    )
+
+    if not secrets:
+        return None
 
     result = GitTaskCommit(
         id=commit,
@@ -110,6 +112,30 @@ def _get_git_commit(
     )
 
     return result
+
+
+def _get_git_commits(
+    clone: GitClone,
+    *,
+    matcher_settings: SecretContentMatcherSettings,
+    ignore: List[str],
+) -> List[GitTaskCommit]:
+    results: List[GitTaskCommit] = []
+
+    for commit in clone.commits():
+        result = _get_git_commit(
+            clone,
+            commit,
+            matcher_settings=matcher_settings,
+            ignore=ignore,
+        )
+
+        if result is None:
+            continue
+
+        results.append(result)
+
+    return results
 
 
 def git_task(
@@ -129,8 +155,6 @@ def git_task(
         tracked_paths=tracked_paths,
     )
 
-    history: List[GitTaskCommit] = []
-
     manager = git.clone(
         project_root,
         branch=project_settings.branch,
@@ -138,18 +162,16 @@ def git_task(
     )
 
     with manager as clone:
-        for commit in clone.commits():
-            result = _get_git_commit(
-                clone,
-                commit,
-                matcher_settings=matcher_settings,
-                ignore=project_settings.ignore,
-            )
-            
-            history.append(result)
+        history = _get_git_commits(
+            clone,
+            matcher_settings=matcher_settings,
+            ignore=project_settings.ignore,
+        )
+
+        branch = clone.branch
 
     result = GitTaskResult(
-        branch=clone.branch,
+        branch=branch,
         secrets=secrets,
         history=history,
     )

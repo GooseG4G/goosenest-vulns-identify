@@ -57,6 +57,7 @@ class GitTaskTests(unittest.TestCase):
             (root / "candidate.key").write_text("not a secret\n", encoding="utf-8")
             git.execute("add", ".", cwd=root)
             git.execute("commit", "--quiet", "-m", "add secrets", cwd=root)
+            secret_commit = git.execute("rev-parse", "HEAD", cwd=root).strip()
 
             (root / "app.py").write_text("name = 'app'\n", encoding="utf-8")
             (root / "secret.key").unlink()
@@ -75,10 +76,10 @@ class GitTaskTests(unittest.TestCase):
             self.assertEqual(result.branch, "main")
             self.assertEqual([item.path for item in result.secrets], [Path("app.py")])
             self.assertEqual(result.secrets[0].matches[0].reference, "DATABASE_PASSWORD = 'current-value-456'")
-            self.assertEqual(len(result.history), 2)
+            self.assertEqual(len(result.history), 1)
+            self.assertEqual(result.history[0].id, secret_commit)
             self.assertNotIn(Path("candidate.key"), [item.path for item in result.secrets])
             self.assertEqual([item.path for item in result.history[0].secrets], [Path("app.py"), Path("secret.key")])
-            self.assertEqual(result.history[1].secrets, [])
 
             report = report_task([], git=result)
             self.assertIn("Ветвь: main", report)
