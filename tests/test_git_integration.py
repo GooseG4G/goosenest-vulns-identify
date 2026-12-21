@@ -11,8 +11,9 @@ class GitIntegrationTests(unittest.TestCase):
         process = subprocess.CompletedProcess([], 0, stdout="space name.txt\0nested/file.py\0", stderr="")
         root = Path("project")
 
-        with patch("integrations.git.git.subprocess.run", return_value=process) as run:
-            result = Git().tracked(root)
+        with patch.object(Git, "_get_root", return_value=root):
+            with patch("integrations.git.git.subprocess.run", return_value=process) as run:
+                result = Git().tracked(root)
 
         self.assertEqual(result, {Path("space name.txt"), Path("nested/file.py")})
         self.assertEqual(run.call_args.args[0], ["git", "ls-files", "--cached", "-z", "."])

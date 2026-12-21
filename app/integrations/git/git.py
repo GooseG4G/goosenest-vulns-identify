@@ -6,7 +6,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import Generator, Optional, Set, Union
 
-from .context import GitContext
+from .clone import GitClone
 
 __all__ = [
     "Git",
@@ -22,22 +22,10 @@ class Git:
     def binary(self) -> str:
         return self._binary
 
-    @contextmanager
-    def clone(
-        self,
-        project_root: Union[str, Path],
-        *,
-        branch: Optional[str] = None,
-        depth: Optional[int] = None,
-    ) -> Generator[GitContext, None, None]:
+    def _get_root(self, project_root: Union[str, Path]) -> Path:
         project_root = (
             Path(project_root)
             .resolve()
-        )
-
-        depth = (
-            depth if depth is not None
-            else 5
         )
 
         git_path = (project_root / ".git")
@@ -54,7 +42,7 @@ class Git:
 
         stdout = self.execute(
             *args,
-            cwd=project_root
+            cwd=project_root,
         )
 
         git_root = (
@@ -70,10 +58,27 @@ class Git:
 
             raise ValueError(error_message)
 
+        return git_root
+
+    @contextmanager
+    def clone(
+        self,
+        project_root: Union[str, Path],
+        *,
+        branch: Optional[str] = None,
+        depth: Optional[int] = None,
+    ) -> Generator[GitClone, None, None]:
+        depth = (
+            depth if depth is not None
+            else 5
+        )
+
+        git_root = self._get_root(project_root)
+
         if branch is None:
             args = [
-                "symbolic-ref", "--quiet",
-                "--short", "HEAD",
+                "symbolic-ref", "--quiet", "--short",
+                "HEAD",
             ]
 
             stdout = self.execute(
@@ -84,8 +89,8 @@ class Git:
             branch = stdout.strip()
 
         args = [
-            "show-ref", "--verify",
-            "--quiet", f"refs/heads/{branch}"
+            "show-ref", "--verify", "--quiet",
+            f"refs/heads/{branch}"
         ]
 
         self.execute(
@@ -107,15 +112,23 @@ class Git:
                 cwd=clone_root.parent,
             )
 
-            context = GitContext(self, clone_root, branch)
-            yield context
+            clone = GitClone(self, clone_root, branch)
+            yield clone
 
-    def tracked(self, root: Path) -> Set[Path]:
-        args = ["ls-files", "--cached", "-z", "."]
+    def tracked(self, project_root: Path) -> Set[Path]:
+        git_root = (
+            self._get_root
+            (project_root)
+        )
+
+        args = [
+            "ls-files", "--cached",
+            "-z", "."
+        ]
 
         stdout = self.execute(
             *args,
-            cwd=root,
+            cwd=git_root,
         )
 
         result = {

@@ -6,10 +6,10 @@ from typing import TYPE_CHECKING, Iterator, Set
 if TYPE_CHECKING:
     from .git import Git
 
-__all__ = ["GitContext"]
+__all__ = ["GitClone"]
 
 
-class GitContext:
+class GitClone:
     def __init__(self, git: Git, root: Path, branch: str) -> None:
         self._git = git
         self._root = root
@@ -28,8 +28,8 @@ class GitContext:
 
     def __iter__(self) -> Iterator[str]:
         args = [
-            "rev-list",
-            "--reverse", "HEAD",
+            "rev-list", "--reverse",
+            "HEAD",
         ]
 
         stdout = self._git.execute(
@@ -41,8 +41,7 @@ class GitContext:
 
     def checkout(self, commit: str) -> None:
         args = [
-            "checkout",
-            "--quiet", "--detach",
+            "checkout", "--quiet", "--detach",
             commit,
         ]
 
