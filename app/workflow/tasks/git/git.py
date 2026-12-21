@@ -5,7 +5,7 @@ from .models import GitTaskCommit, GitTaskResult, GitTaskSecrets
 
 from ..matches.models import MatchesTaskResult, SecretMatches
 
-from integrations.git import Git, get_git
+from integrations.git import get_git
 from workflow.matchers.secrets.content import get_secret_content_matcher
 from workflow.matchers.secrets.content.models import SecretsContentMatch
 from workflow.matchers.secrets.files import get_secret_file_matcher
@@ -16,20 +16,6 @@ from workflow.settings.project import ProjectSettings
 from workflow.secrets.files import get_secret_files
 
 __all__ = ["git_task"]
-
-
-def _tracked_git_paths(git: Git, project_root: Path) -> Set[Path]:
-    args = [
-        "ls-files", "--cached",
-        "-z", "--", ".",
-    ]
-
-    stdout = git.execute(
-        *args,
-        cwd=project_root,
-    )
-
-    return {Path(path) for path in stdout.split("\0") if path}
 
 
 def _get_git_secrets(
@@ -103,7 +89,7 @@ def git_task(
     project_root = project_settings.root.resolve()
     git = get_git(binary=git_settings.binary)
 
-    tracked_paths = _tracked_git_paths(git, project_root)
+    tracked_paths = git.tracked(project_root)
     secrets = _get_git_secrets(
         project_root,
         secret_matches=matches_result.secrets,
@@ -134,7 +120,7 @@ def git_task(
                     ignore=project_settings.ignore,
                 )
                 matches = SecretMatches(content=content, files=files)
-                tracked_paths = _tracked_git_paths(git, snapshot_root)
+                tracked_paths = clone.tracked()
                 commit_secrets = _get_git_secrets(
                     snapshot_root,
                     secret_matches=matches,

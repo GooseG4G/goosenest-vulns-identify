@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import TYPE_CHECKING, Iterator
+from typing import TYPE_CHECKING, Iterator, Set
 
 if TYPE_CHECKING:
     from .git import Git
@@ -22,6 +22,9 @@ class GitContext:
     @property
     def branch(self) -> str:
         return self._branch
+
+    def tracked(self) -> Set[Path]:
+        return self._git.tracked(self._root)
 
     def __iter__(self) -> Iterator[str]:
         args = [

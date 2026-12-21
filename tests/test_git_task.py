@@ -121,6 +121,7 @@ class GitTaskTests(unittest.TestCase):
                 for commit in clone:
                     clone.checkout(commit)
                     commits.append(commit)
+                    self.assertEqual(clone.tracked(), {Path("project/file.txt")})
                     contents.append((clone_root / "project" / "file.txt").read_text(encoding="utf-8"))
 
                 self.assertEqual(len(commits), 2)

@@ -4,7 +4,7 @@ from contextlib import contextmanager
 
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from typing import Generator, Optional, Union
+from typing import Generator, Optional, Set, Union
 
 from .context import GitContext
 
@@ -109,6 +109,21 @@ class Git:
 
             context = GitContext(self, clone_root, branch)
             yield context
+
+    def tracked(self, root: Path) -> Set[Path]:
+        args = ["ls-files", "--cached", "-z", "."]
+
+        stdout = self.execute(
+            *args,
+            cwd=root,
+        )
+
+        result = {
+            Path(path) for path in stdout.split("\0")
+            if path
+        }
+
+        return result
 
     def execute(self, *args: str, cwd: Path) -> str:
         command = [
