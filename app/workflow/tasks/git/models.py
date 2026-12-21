@@ -1,27 +1,12 @@
 from typing import List
-
 from pydantic import BaseModel, Field
 
 from workflow.matchers.secrets.content.models import SecretsContentMatch
-from workflow.matchers.secrets.files.models import SecretFileMatch
 
 __all__ = [
-    "GitTaskSecrets",
     "GitTaskCommit",
     "GitTaskResult",
 ]
-
-
-class GitTaskSecrets(BaseModel):
-    files: List[SecretFileMatch] = Field(
-        default_factory=list,
-        description="Files matching secret filename patterns",
-    )
-
-    content: List[SecretsContentMatch] = Field(
-        default_factory=list,
-        description="Potential secrets found in file contents",
-    )
 
 
 class GitTaskCommit(BaseModel):
@@ -30,8 +15,8 @@ class GitTaskCommit(BaseModel):
         description="Git commit identifier",
     )
 
-    secrets: GitTaskSecrets = Field(
-        default_factory=GitTaskSecrets,
+    secrets: List[SecretsContentMatch] = Field(
+        default_factory=list,
         description="Potential secrets found in the commit",
     )
 
@@ -42,8 +27,8 @@ class GitTaskResult(BaseModel):
         description="Git branch analyzed",
     )
 
-    secrets: GitTaskSecrets = Field(
-        default_factory=GitTaskSecrets,
+    secrets: List[SecretsContentMatch] = Field(
+        default_factory=list,
         description="Potential secrets found in currently tracked files",
     )
 

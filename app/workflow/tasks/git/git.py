@@ -1,80 +1,112 @@
 from pathlib import Path
-from typing import List, Set
+from typing import List, Optional, Set
 
-from .models import GitTaskCommit, GitTaskResult, GitTaskSecrets
+from .models import GitTaskCommit, GitTaskResult
 
-from ..matches.models import MatchesTaskResult, SecretMatches
+from ..matches.models import MatchesTaskResult
 
 from integrations.git import get_git
+from integrations.git.clone import GitClone
 from workflow.matchers.secrets.content import get_secret_content_matcher
 from workflow.matchers.secrets.content.models import SecretsContentMatch
-from workflow.matchers.secrets.files import get_secret_file_matcher
-from workflow.matchers.secrets.files.models import SecretFileMatch
 from workflow.settings.git import GitSettings
-from workflow.settings.matchers.secrets import SecretsSettings
+from workflow.matchers.secrets.content.settings import SecretContentMatcherSettings
 from workflow.settings.project import ProjectSettings
-from workflow.secrets.files import get_secret_files
 
 __all__ = ["git_task"]
+
+
+def _get_git_secret(
+    project_root: Path,
+    *,
+    content_match: SecretsContentMatch,
+    tracked_paths: Set[Path],
+) -> Optional[SecretsContentMatch]:
+    if content_match.error is not None:
+        return None
+
+    if content_match.path is None:
+        return None
+
+    if not content_match.matches:
+        return None
+
+    is_valid_path = (
+        content_match.path
+        .is_relative_to(project_root)
+    )
+
+    if not is_valid_path:
+        return None
+
+    path = (
+        content_match.path
+        .relative_to(project_root)
+    )
+
+    if path not in tracked_paths:
+        return None
+
+    result = (
+        content_match.model_copy
+        (update={"path": path})
+    )
+
+    return result
 
 
 def _get_git_secrets(
     project_root: Path,
     *,
-    secret_matches: SecretMatches,
+    content_matches: List[SecretsContentMatch],
     tracked_paths: Set[Path],
-) -> GitTaskSecrets:
-    files: List[SecretFileMatch] = []
+) -> List[SecretsContentMatch]:
+    results: List[SecretsContentMatch] = []
 
-    secret_filepaths = get_secret_files(
-        secret_matches.content,
-        secret_matches.files,
-    )
-
-    for file_match in secret_matches.files:
-        if file_match.path is None:
-            continue
-
-        if file_match.path.resolve() not in secret_filepaths:
-            continue
-
-        if not file_match.path.is_relative_to(project_root):
-            continue
-
-        path = file_match.path.relative_to(project_root)
-
-        if path not in tracked_paths:
-            continue
-
-        update = {"path": path}
-        result = file_match.model_copy(update=update)
-
-        files.append(result)
-
-    content: List[SecretsContentMatch] = []
-
-    for file_match in secret_matches.content:
-        if file_match.path is None:
-            continue
-
-        if not file_match.path.is_relative_to(project_root):
-            continue
-
-        path = file_match.path.relative_to(project_root)
-
-        if path not in tracked_paths:
-            continue
-
-        result = (
-            file_match.model_copy
-            (update={"path": path})
+    for content_match in content_matches:
+        result = _get_git_secret(
+            project_root,
+            content_match=content_match,
+            tracked_paths=tracked_paths,
         )
 
-        content.append(result)
+        if result is None:
+            continue
 
-    result = GitTaskSecrets(
-        files=files,
-        content=content,
+        results.append(result)
+
+    return results
+
+
+def _get_git_commit(
+    clone: GitClone,
+    commit: str,
+    *,
+    matcher_settings: SecretContentMatcherSettings,
+    ignore: List[str],
+) -> GitTaskCommit:
+    clone.checkout(commit)
+
+    snapshot_root = clone.root
+    secrets: List[SecretsContentMatch] = []
+
+    if snapshot_root.is_dir():
+        content = get_secret_content_matcher(matcher_settings)(
+            snapshot_root,
+            ignore=ignore,
+        )
+
+        tracked_paths = clone.tracked()
+
+        secrets = _get_git_secrets(
+            snapshot_root,
+            content_matches=content,
+            tracked_paths=tracked_paths,
+        )
+
+    result = GitTaskCommit(
+        id=commit,
+        secrets=secrets,
     )
 
     return result
@@ -84,51 +116,42 @@ def git_task(
     matches_result: MatchesTaskResult,
     project_settings: ProjectSettings,
     git_settings: GitSettings,
-    matcher_settings: SecretsSettings,
+    matcher_settings: SecretContentMatcherSettings,
 ) -> GitTaskResult:
     project_root = project_settings.root.resolve()
     git = get_git(binary=git_settings.binary)
 
     tracked_paths = git.tracked(project_root)
+
     secrets = _get_git_secrets(
         project_root,
-        secret_matches=matches_result.secrets,
+        content_matches=matches_result.secrets.content,
         tracked_paths=tracked_paths,
     )
 
-    history = []
+    history: List[GitTaskCommit] = []
 
-    with git.clone(
+    manager = git.clone(
         project_root,
         branch=project_settings.branch,
         depth=git_settings.depth,
-    ) as clone:
-        branch = clone.branch
+    )
 
-        for commit in clone:
-            clone.checkout(commit)
-            snapshot_root = clone.root
-            commit_secrets = GitTaskSecrets()
-
-            if snapshot_root.is_dir():
-                content = get_secret_content_matcher(matcher_settings.content)(
-                    snapshot_root,
-                    ignore=project_settings.ignore,
-                )
-                files = get_secret_file_matcher(matcher_settings.files)(
-                    snapshot_root,
-                    ignore=project_settings.ignore,
-                )
-                matches = SecretMatches(content=content, files=files)
-                tracked_paths = clone.tracked()
-                commit_secrets = _get_git_secrets(
-                    snapshot_root,
-                    secret_matches=matches,
-                    tracked_paths=tracked_paths,
-                )
-
-            result = GitTaskCommit(id=commit, secrets=commit_secrets)
+    with manager as clone:
+        for commit in clone.commits():
+            result = _get_git_commit(
+                clone,
+                commit,
+                matcher_settings=matcher_settings,
+                ignore=project_settings.ignore,
+            )
+            
             history.append(result)
 
-    result = GitTaskResult(branch=branch, secrets=secrets, history=history)
+    result = GitTaskResult(
+        branch=clone.branch,
+        secrets=secrets,
+        history=history,
+    )
+
     return result

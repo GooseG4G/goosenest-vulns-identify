@@ -9,7 +9,7 @@ from workflow.tasks.matches.models import MatchesTaskResult, SecretMatches
 from workflow.matchers.secrets.content import get_secret_content_matcher
 from workflow.matchers.secrets.files import get_secret_file_matcher
 from workflow.settings.git import GitSettings
-from workflow.settings.matchers.secrets import SecretsSettings
+from workflow.matchers.secrets.content.settings import SecretContentMatcherSettings
 from workflow.settings.project import ProjectSettings
 
 
@@ -39,7 +39,7 @@ class GitTaskTests(unittest.TestCase):
                     matches,
                     ProjectSettings(root=project, branch="main"),
                     GitSettings(depth=1),
-                    SecretsSettings(),
+                    SecretContentMatcherSettings(),
                 )
 
     def test_current_tracked_files_and_removed_history_secrets(self):
@@ -70,18 +70,15 @@ class GitTaskTests(unittest.TestCase):
                 files=get_secret_file_matcher()(root),
                 content=get_secret_content_matcher()(root),
             ))
-            result = git_task(matches, ProjectSettings(root=root), GitSettings(depth=2), SecretsSettings())
+            result = git_task(matches, ProjectSettings(root=root), GitSettings(depth=2), SecretContentMatcherSettings())
 
             self.assertEqual(result.branch, "main")
-            self.assertEqual(result.secrets.files, [])
-            self.assertEqual([item.path for item in result.secrets.content], [Path("app.py")])
-            self.assertEqual(result.secrets.content[0].matches[0].reference, "DATABASE_PASSWORD = 'current-value-456'")
+            self.assertEqual([item.path for item in result.secrets], [Path("app.py")])
+            self.assertEqual(result.secrets[0].matches[0].reference, "DATABASE_PASSWORD = 'current-value-456'")
             self.assertEqual(len(result.history), 2)
-            self.assertEqual([item.path for item in result.history[0].secrets.files], [Path("secret.key")])
-            self.assertNotIn(Path("candidate.key"), [item.path for item in result.secrets.files])
-            self.assertEqual([item.path for item in result.history[0].secrets.content], [Path("app.py"), Path("secret.key")])
-            self.assertEqual(result.history[1].secrets.files, [])
-            self.assertEqual(result.history[1].secrets.content, [])
+            self.assertNotIn(Path("candidate.key"), [item.path for item in result.secrets])
+            self.assertEqual([item.path for item in result.history[0].secrets], [Path("app.py"), Path("secret.key")])
+            self.assertEqual(result.history[1].secrets, [])
 
             report = report_task([], git=result)
             self.assertIn("Ветвь: main", report)
@@ -118,7 +115,7 @@ class GitTaskTests(unittest.TestCase):
                 commits = []
                 contents = []
 
-                for commit in clone:
+                for commit in clone.commits():
                     clone.checkout(commit)
                     commits.append(commit)
                     self.assertEqual(clone.tracked(), {Path("project/file.txt")})

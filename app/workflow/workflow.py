@@ -32,7 +32,7 @@ async def workflow(settings: WorkflowSettings) -> str:
         matches_result,
         settings.project,
         settings.git,
-        settings.matchers.secrets,
+        settings.matchers.secrets.content,
     )
 
     report = report_task(

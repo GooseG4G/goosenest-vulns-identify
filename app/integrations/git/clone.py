@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import TYPE_CHECKING, Iterator, Set
+from typing import TYPE_CHECKING, List, Set
 
 if TYPE_CHECKING:
     from .git import Git
@@ -26,7 +26,7 @@ class GitClone:
     def tracked(self) -> Set[Path]:
         return self._git.tracked(self._root)
 
-    def __iter__(self) -> Iterator[str]:
+    def commits(self) -> List[str]:
         args = [
             "rev-list", "--reverse",
             "HEAD",
@@ -37,7 +37,7 @@ class GitClone:
             cwd=self._root
         )
 
-        yield from stdout.splitlines()
+        return stdout.splitlines()
 
     def checkout(self, commit: str) -> None:
         args = [

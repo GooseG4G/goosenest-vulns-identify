@@ -11,6 +11,7 @@ from workflow.matchers.docker.images.models import DockerImageMatch
 from workflow.matchers.docker.dockerfile.models import DockerfileStageMatch
 from workflow.matchers.docker.compose.config.models import DockerComposeServiceMatch
 from workflow.matchers.docker.compose.containers.models import DockerComposeContainerMatch
+from workflow.matchers.secrets.content.models import SecretsContentMatch
 
 from ..vulns.models import VulnPackage, VulnResult
 from ..models import IssueResult
@@ -18,7 +19,7 @@ from ..versions.packages.models import PackageVersionResult
 from ..versions.images.models import ImageVersionResult
 from ..nginx.models import NginxIssue
 from ..services.models import ServiceTaskResult
-from ..git.models import GitTaskResult, GitTaskSecrets
+from ..git.models import GitTaskResult
 
 __all__ = ["report_task"]
 
@@ -124,26 +125,14 @@ def _format_vuln(vuln: VulnResult) -> str:
     return "\n".join(lines)
 
 
-def _format_git_secrets(secrets: GitTaskSecrets) -> List[str]:
+def _format_git_secrets(secrets: List[SecretsContentMatch]) -> List[str]:
     lines: List[str] = []
 
-    for match in secrets.files:
+    for match in secrets:
         if match.path is None:
             continue
 
         path = escape(match.path.as_posix())
-        lines.append(f"- Файл по шаблону имени: {path}")
-
-    for match in secrets.content:
-        if match.path is None:
-            continue
-
-        path = escape(match.path.as_posix())
-
-        if match.error is not None:
-            message = escape(match.error.message)
-            lines.append(f"- Ошибка проверки {path}: {message}")
-            continue
 
         for secret in match.matches:
             location = path
