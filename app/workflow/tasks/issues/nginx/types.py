@@ -1,4 +1,5 @@
-from typing import Tuple, TypeAlias
+from pathlib import Path
+from typing import Dict, List, Tuple, TypeAlias
 
 from workflow.matchers.docker.compose.config.models import (
     DockerComposeConfigMatch,
@@ -6,15 +7,22 @@ from workflow.matchers.docker.compose.config.models import (
 )
 from workflow.matchers.docker.models import DockerMatchMount
 from workflow.matchers.nginx.models import NginxMatch
+from workflow.matchers.models import MatchResult
 
 __all__ = [
-    "NginxIssueItem",
+    "NginxSourceItem",
+    "NginxSourcesByPath",
 ]
 
 
-NginxIssueItem: TypeAlias = Tuple[
+NginxSourceItem: TypeAlias = Tuple[
     DockerComposeServiceMatch,
     DockerComposeConfigMatch,
     DockerMatchMount,
     NginxMatch,
+]
+
+NginxSourcesByPath: TypeAlias = Dict[
+    Path,
+    List[Tuple[MatchResult, ...]],
 ]

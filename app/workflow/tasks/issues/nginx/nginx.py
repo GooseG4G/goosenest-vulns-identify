@@ -1,14 +1,21 @@
+from collections import defaultdict
 from pathlib import Path
-from typing import Iterator, List, Optional, Tuple
+from typing import Dict, Iterator, List, Optional, Tuple
 
-from .models import NginxIssueResult
+from .models import NginxTaskIssue, NginxTaskResult
 from .enums import NginxIssueType
-from .types import NginxIssueItem
+from .types import NginxSourceItem, NginxSourcesByPath
 
 from ...matches.models import MatchesTaskResult
 
 from integrations.docker.enums import DockerMountType
-from workflow.matchers.docker.compose.config.models import DockerComposeConfigMatch
+
+from workflow.matchers.docker.compose.config.models import (
+    DockerComposeConfigMatch,
+    DockerComposeServiceMatch,
+)
+
+from workflow.matchers.docker.models import DockerMatchMount
 from workflow.matchers.nginx.models import NginxMatch, NginxNode
 from workflow.matchers.models import MatchResult
 
@@ -110,8 +117,8 @@ def _has_nginx_unknown_redirect(nodes: List[NginxNode]) -> bool:
 def _get_nginx_issue(
     nginx_server: NginxNode,
     *,
-    source: Tuple[MatchResult, ...],
-) -> Optional[NginxIssueResult]:
+    sources: List[Tuple[MatchResult, ...]],
+) -> Optional[NginxTaskIssue]:
     if not _has_nginx_http_listener(nginx_server):
         return None
 
@@ -121,10 +128,10 @@ def _get_nginx_issue(
     if _has_nginx_unknown_redirect(nginx_server.nodes):
         return None
 
-    result = NginxIssueResult(
+    result = NginxTaskIssue(
         type=NginxIssueType.HTTP_WITHOUT_HTTPS_REDIRECT,
         line=nginx_server.line,
-        source=source,
+        sources=sources,
     )
 
     return result
@@ -141,11 +148,33 @@ def _iter_nginx_servers(
         yield from items
 
 
-def _iter_nginx_issue_items(
+def _get_nginx_issues(
+    nginx_match: NginxMatch,
+    *,
+    sources: List[Tuple[MatchResult, ...]],
+) -> List[NginxTaskIssue]:
+    results: List[NginxTaskIssue] = []
+    nginx_servers = _iter_nginx_servers(nginx_match.nodes)
+
+    for nginx_server in nginx_servers:
+        result = _get_nginx_issue(
+            nginx_server,
+            sources=sources,
+        )
+
+        if result is None:
+            continue
+
+        results.append(result)
+
+    return results
+
+
+def _iter_nginx_sources(
     nginx_matches: List[NginxMatch],
     *,
     compose_matches: List[DockerComposeConfigMatch],
-) -> Iterator[NginxIssueItem]:
+) -> Iterator[NginxSourceItem]:
     for compose_match in compose_matches:
         if compose_match.error is not None:
             continue
@@ -169,76 +198,156 @@ def _iter_nginx_issue_items(
                     yield item
 
 
-def _get_nginx_issues(
+def _get_nginx_source(
+    project_root: Path,
+    *,
+    service_match: DockerComposeServiceMatch,
+    compose_match: DockerComposeConfigMatch,
+    service_mount: DockerMatchMount,
+    nginx_match: NginxMatch,
+) -> Optional[Tuple[Path, Tuple[MatchResult, ...]]]:
+    if service_match.image is None:
+        return None
+
+    if service_match.image.name != "nginx":
+        return None
+
+    compose_root = project_root
+
+    if compose_match.path is not None:
+        compose_root = (
+            (project_root / compose_match.path)
+            .resolve().parent
+        )
+
+    if service_mount.type != DockerMountType.BIND:
+        return None
+
+    if service_mount.source is None:
+        return None
+
+    mount_path = Path(service_mount.source)
+
+    if not mount_path.is_absolute():
+        mount_path = compose_root / mount_path
+
+    mount_path = mount_path.resolve()
+
+    if nginx_match.path is None:
+        return None
+
+    config_path = nginx_match.path
+
+    if not config_path.is_absolute():
+        config_path = project_root / config_path
+
+    config_path = config_path.resolve()
+
+    if not config_path.is_relative_to(mount_path):
+        return None
+
+    nginx_source = (
+        compose_match, 
+        service_match, 
+        nginx_match,
+    )
+    
+    result = (config_path, nginx_source)
+    return result
+
+
+def _get_nginx_sources(
     compose_matches: List[DockerComposeConfigMatch],
     *,
     project_root: Path,
     nginx_matches: List[NginxMatch],
-) -> List[NginxIssueResult]:
-    results: List[NginxIssueResult] = []
-    service_items = _iter_nginx_issue_items(
+) -> NginxSourcesByPath:
+    results: NginxSourcesByPath = defaultdict(list)
+    
+    items = _iter_nginx_sources(
         nginx_matches,
         compose_matches=compose_matches,
     )
 
-    for service_match, compose_match, service_mount, nginx_match in service_items:
-        if service_match.image is None:
+    for service_match, compose_match, service_mount, nginx_match in items:
+        result = _get_nginx_source(
+            project_root,
+            service_match=service_match,
+            compose_match=compose_match,
+            service_mount=service_mount,
+            nginx_match=nginx_match,
+        )
+
+        if result is None:
             continue
 
-        if service_match.image.name != "nginx":
+        config_path, nginx_source = result
+
+        if nginx_source in results[config_path]:
             continue
 
-        compose_root = project_root
-
-        if compose_match.path is not None:
-            compose_root = (
-                compose_match.path
-                .resolve().parent
-            )
-
-        if service_mount.type != DockerMountType.BIND:
-            continue
-
-        if service_mount.source is None:
-            continue
-
-        mount_path = Path(service_mount.source)
-
-        if not mount_path.is_absolute():
-            mount_path = compose_root / mount_path
-
-        mount_path = mount_path.resolve()
-
-        if nginx_match.path is None:
-            continue
-
-        config_path = nginx_match.path
-
-        if not config_path.is_absolute():
-            config_path = project_root / config_path
-
-        config_path = config_path.resolve()
-
-        if not config_path.is_relative_to(mount_path):
-            continue
-
-        nginx_servers = _iter_nginx_servers(nginx_match.nodes)
-
-        for nginx_server in nginx_servers:
-            source = (compose_match, service_match, nginx_match)
-
-            result = _get_nginx_issue(
-                nginx_server,
-                source=source,
-            )
-
-            if result is None:
-                continue
-
-            results.append(result)
+        results[config_path].append(nginx_source)
 
     return results
 
 
-def nginx_issue_task(matches_result: MatchesTaskResult) -> List[NginxIssueResult]:
-    raise NotImplementedError("Nginx issue task is being reworked")
+def nginx_issue_task(matches_result: MatchesTaskResult) -> List[NginxTaskResult]:
+    project_root = matches_result.project.resolve()
+
+    sources_by_path = _get_nginx_sources(
+        matches_result.docker.compose.configs,
+        project_root=project_root,
+        nginx_matches=matches_result.nginx,
+    )
+
+    matches_by_path: Dict[Path, NginxMatch] = {}
+
+    for nginx_match in matches_result.nginx:
+        if nginx_match.error is not None:
+            continue
+
+        if nginx_match.path is None:
+            continue
+
+        config_path = (project_root / nginx_match.path).resolve()
+
+        if config_path not in sources_by_path:
+            continue
+
+        if config_path in matches_by_path:
+            is_invalid_match = (
+                matches_by_path[config_path].nodes 
+                != nginx_match.nodes
+            )
+
+            if not is_invalid_match:
+                continue
+
+            error_message = (
+                f"Conflicting Nginx matches for "
+                f"{config_path}"
+            )
+
+            raise ValueError(error_message)
+
+        matches_by_path[config_path] = nginx_match
+
+    results: List[NginxTaskResult] = []
+
+    for config_path, nginx_match in matches_by_path.items():
+        issues = _get_nginx_issues(
+            nginx_match,
+            sources=sources_by_path[config_path],
+        )
+
+        if not issues:
+            continue
+
+        result = NginxTaskResult(
+            path=config_path,
+            issues=issues,
+        )
+
+        results.append(result)
+
+    return results

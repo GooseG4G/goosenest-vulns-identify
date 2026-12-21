@@ -9,14 +9,14 @@ from workflow.matchers.models import LineMatch
 from workflow.matchers.packages.declarations.models import PackageDeclarationMatch
 from workflow.matchers.docker.images.models import DockerImageMatch
 from workflow.matchers.docker.dockerfile.models import DockerfileStageMatch
-from workflow.matchers.docker.compose.config.models import DockerComposeServiceMatch
+from workflow.matchers.docker.compose.config.models import DockerComposeConfigMatch, DockerComposeServiceMatch
 from workflow.matchers.docker.compose.containers.models import DockerComposeContainerMatch
 from workflow.matchers.secrets.content.models import SecretsContentMatch
 
 from ..packages.vulns.models import VulnPackage, VulnResult
 from ..packages.versions.models import PackageVersionResult
 from ..images.versions.models import ImageVersionResult
-from ..issues.nginx.models import NginxIssueResult
+from ..issues.nginx.models import NginxTaskResult
 from ..issues.nginx.enums import NginxIssueType
 from ..issues.postgres.models import PostgresIssue
 from ..services.models import ServiceTaskResult
@@ -151,7 +151,7 @@ def _format_git_secrets(secrets: List[SecretsContentMatch]) -> List[str]:
 def report_task(
     vulns: List[VulnResult],
     *,
-    issues: Optional[List[NginxIssueResult]] = None,
+    issues: Optional[List[NginxTaskResult]] = None,
     postgres_issues: Optional[List[PostgresIssue]] = None,
     services: Optional[List[ServiceTaskResult]] = None,
     package_versions: Optional[List[PackageVersionResult]] = None,
@@ -169,31 +169,39 @@ def report_task(
     if issues or postgres_issues:
         lines.extend(["", "# Недостатки конфигурации"])
 
-        for issue in issues or []:
-            location = "Unknown"
-            service = None
+        descriptions = {
+            NginxIssueType.HTTP_WITHOUT_HTTPS_REDIRECT:
+                "HTTP server has no detected HTTPS redirect",
+        }
 
-            for node in issue.source:
-                if isinstance(node, FileMatch) and node.path is not None:
-                    location = escape(node.path.as_posix())
+        for nginx_result in issues or []:
+            path = escape(nginx_result.path.as_posix())
+            lines.extend(["", f"## Nginx: {path}"])
 
-                if isinstance(node, DockerComposeServiceMatch):
-                    service = node.name
+            for issue in nginx_result.issues:
+                location = path
 
-            if issue.line is not None:
-                location = f"{location}:{issue.line}"
+                if issue.line is not None:
+                    location = f"{location}:{issue.line}"
 
-            if service is not None:
-                location = f"{location} ({escape(service)})"
+                description = escape(descriptions[issue.type])
+                lines.extend(["", f"- **nginx_http**: {description} ({location})"])
 
-            descriptions = {
-                NginxIssueType.HTTP_WITHOUT_HTTPS_REDIRECT:
-                    "HTTP server has no detected HTTPS redirect",
-            }
+                for source in issue.sources:
+                    compose_path = "Unknown"
+                    service = None
 
-            description = escape(descriptions[issue.type])
-            lines.append("")
-            lines.append(f"- **nginx_http**: {description} ({location})")
+                    for node in source:
+                        if isinstance(node, DockerComposeConfigMatch) and node.path is not None:
+                            compose_path = escape(node.path.as_posix())
+
+                        if isinstance(node, DockerComposeServiceMatch):
+                            service = node.name
+
+                    if service is not None:
+                        compose_path = f"{compose_path} ({escape(service)})"
+
+                    lines.append(f"  - {compose_path}")
 
         for issue in postgres_issues or []:
             location = escape(issue.path.as_posix()) if issue.path is not None else "Unknown"

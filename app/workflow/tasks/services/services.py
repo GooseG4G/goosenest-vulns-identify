@@ -171,7 +171,7 @@ def _get_secret_permissions(
     return result
 
 
-def _iter_config_service_items(
+def _iter_config_services(
     settings_by_service: Dict[str, ServiceTaskSettings],
     *,
     compose_matches: List[DockerComposeConfigMatch],
@@ -206,7 +206,7 @@ def _iter_config_service_items(
 
             yield item
 
-def _iter_container_service_items(
+def _iter_container_services(
     settings_by_service: Dict[str, ServiceTaskSettings],
     *,
     compose_matches: List[DockerComposeContainersMatch],
@@ -344,7 +344,7 @@ def services_task(
         matches_result.secrets.files,
     )
 
-    config_items = _iter_config_service_items(
+    config_items = _iter_config_services(
         settings_by_service,
         compose_matches=matches_result.docker.compose.configs,
     )
@@ -356,7 +356,7 @@ def services_task(
         items=config_items,
     )
 
-    container_items = _iter_container_service_items(
+    container_items = _iter_container_services(
         settings_by_service,
         compose_matches=matches_result.docker.compose.containers,
     )

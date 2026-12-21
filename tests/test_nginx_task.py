@@ -44,8 +44,13 @@ class NginxTaskTests(unittest.TestCase):
             results = nginx_issue_task(collected)
 
             self.assertEqual(len(results), 1)
-            self.assertEqual((results[0].service, results[0].line), ("web", 1))
-            self.assertIn("site.conf:1 (web)", report_task([], issues=results))
+            self.assertEqual(results[0].path, (conf_d / "site.conf").resolve())
+            self.assertEqual(len(results[0].issues), 1)
+            self.assertEqual(results[0].issues[0].line, 1)
+            self.assertEqual(results[0].issues[0].sources[0][1].name, "web")
+            report = report_task([], issues=results)
+            self.assertIn("site.conf:1", report)
+            self.assertIn("docker-compose.yml (web)", report)
 
     def test_unmounted_config_is_not_checked(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -63,6 +68,63 @@ class NginxTaskTests(unittest.TestCase):
             )
 
             self.assertEqual(nginx_issue_task(collected), [])
+
+    def test_groups_issues_by_file_and_combines_sources(self):
+        root = Path(tempfile.gettempdir()).resolve()
+        config_path = root / "nginx" / "site.conf"
+        mount = {"type": "bind", "source": str(config_path.parent), "target": "/etc/nginx/conf.d"}
+        compose = DockerComposeConfigMatch(path=root / "compose.yml", services={
+            "web": {"image": "nginx", "volumes": [mount, mount]},
+            "proxy": {"image": "nginx", "volumes": [mount]},
+        })
+        collected = MatchesTaskResult(
+            project=root,
+            nginx=[{
+                "path": config_path,
+                "nodes": [
+                    {"directive": "server", "block": [{"directive": "listen", "args": ["80"]}]},
+                    {"directive": "server", "block": [{"directive": "listen", "args": ["80"]}]},
+                ],
+            }],
+            docker=DockerMatches(compose={"configs": [compose]}),
+        )
+
+        results = nginx_issue_task(collected)
+
+        self.assertEqual(len(results), 1)
+        self.assertEqual(results[0].path, config_path)
+        self.assertEqual(len(results[0].issues), 2)
+
+        for issue in results[0].issues:
+            self.assertIsNone(issue.line)
+            self.assertEqual([source[1].name for source in issue.sources], ["web", "proxy"])
+
+    def test_root_redirect_allows_health_endpoint(self):
+        root = Path(tempfile.gettempdir()).resolve()
+        config_path = root / "nginx" / "site.conf"
+        compose = DockerComposeConfigMatch(path=root / "compose.yml", services={
+            "web": {"image": "nginx", "volumes": [{
+                "type": "bind", "source": str(config_path.parent), "target": "/etc/nginx/conf.d",
+            }]},
+        })
+        collected = MatchesTaskResult(
+            project=root,
+            nginx=[{"path": config_path, "nodes": [{
+                "directive": "server",
+                "block": [
+                    {"directive": "listen", "args": ["80"]},
+                    {"directive": "location", "args": ["/"], "block": [
+                        {"directive": "return", "args": ["301", "https://$host$request_uri"]},
+                    ]},
+                    {"directive": "location", "args": ["/health"], "block": [
+                        {"directive": "return", "args": ["200", "ok"]},
+                    ]},
+                ],
+            }]}],
+            docker=DockerMatches(compose={"configs": [compose]}),
+        )
+
+        self.assertEqual(nginx_issue_task(collected), [])
 
 
 if __name__ == "__main__":

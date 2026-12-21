@@ -1,13 +1,17 @@
-from typing import Optional
-from pydantic import Field
+from pathlib import Path
+from typing import List, Optional, Tuple
+from pydantic import BaseModel, Field
 
 from .enums import NginxIssueType
-from ..models import IssueTaskResult
+from workflow.matchers.models import MatchResult
 
-__all__ = ["NginxIssueResult"]
+__all__ = [
+    "NginxTaskIssue",
+    "NginxTaskResult",
+]
 
 
-class NginxIssueResult(IssueTaskResult):
+class NginxTaskIssue(BaseModel):
     type: NginxIssueType = Field(
         ...,
         description="Nginx configuration issue type",
@@ -16,5 +20,22 @@ class NginxIssueResult(IssueTaskResult):
     line: Optional[int] = Field(
         default=None,
         description="Nginx server block line",
+    )
+
+    sources: List[Tuple[MatchResult, ...]] = Field(
+        default_factory=list,
+        description="Sources where the issue was found",
+    )
+
+
+class NginxTaskResult(BaseModel):
+    path: Path = Field(
+        ...,
+        description="Nginx configuration file path",
+    )
+
+    issues: List[NginxTaskIssue] = Field(
+        default_factory=list,
+        description="Issues found in the configuration file",
     )
 
