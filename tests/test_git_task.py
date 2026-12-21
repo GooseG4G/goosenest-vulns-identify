@@ -3,7 +3,7 @@ import unittest
 from pathlib import Path
 
 from integrations.git import Git
-from workflow.tasks.git.git import _clone_git_branch, _iter_git_commits, git_task
+from workflow.tasks.git.git import git_task
 from workflow.tasks.reports import report_task
 from workflow.tasks.matches.models import MatchesTaskResult, SecretMatches
 from workflow.matchers.secrets.content import get_secret_content_matcher
@@ -34,7 +34,7 @@ class GitTaskTests(unittest.TestCase):
             matches = MatchesTaskResult(project=project, secrets=SecretMatches(
                 files=get_secret_file_matcher()(project),
             ))
-            with self.assertRaisesRegex(ValueError, "Git repository not found in project root"):
+            with self.assertRaisesRegex(ValueError, "does not contain a Git repository"):
                 git_task(
                     matches,
                     ProjectSettings(root=project, branch="main"),
@@ -111,14 +111,15 @@ class GitTaskTests(unittest.TestCase):
 
             filepath.write_text("uncommitted", encoding="utf-8")
 
-            with _clone_git_branch(git, repository, branch=None, depth=2) as clone:
-                clone_root, branch = clone
-                self.assertEqual(branch, "main")
+            with git.clone(repository, branch=None, depth=2) as clone:
+                clone_root = clone.root
+                self.assertEqual(clone.branch, "main")
 
                 commits = []
                 contents = []
 
-                for commit in _iter_git_commits(git, clone_root):
+                for commit in clone:
+                    clone.checkout(commit)
                     commits.append(commit)
                     contents.append((clone_root / "project" / "file.txt").read_text(encoding="utf-8"))
 

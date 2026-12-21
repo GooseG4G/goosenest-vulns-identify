@@ -11,7 +11,7 @@ class GitIntegrationTests(unittest.TestCase):
         process = subprocess.CompletedProcess([], 0, stdout="main\n", stderr="")
         cwd = Path("project")
 
-        with patch("integrations.git.subprocess.run", return_value=process) as run:
+        with patch("integrations.git.git.subprocess.run", return_value=process) as run:
             git = get_git(binary="git-test")
             result = git.execute("branch", "--show-current", cwd=cwd)
 
@@ -23,7 +23,7 @@ class GitIntegrationTests(unittest.TestCase):
     def test_failed_command_reports_error(self):
         process = subprocess.CompletedProcess([], 1, stdout="", stderr="not a repository")
 
-        with patch("integrations.git.subprocess.run", return_value=process):
+        with patch("integrations.git.git.subprocess.run", return_value=process):
             with self.assertRaisesRegex(ValueError, "not a repository"):
                 Git().execute("status", cwd=Path("project"))
 

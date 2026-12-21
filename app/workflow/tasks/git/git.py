@@ -1,7 +1,5 @@
-from contextlib import contextmanager
 from pathlib import Path
-from tempfile import TemporaryDirectory
-from typing import Generator, Iterator, List, Optional, Set, Tuple
+from typing import List, Set
 
 from .models import GitTaskCommit, GitTaskResult, GitTaskSecrets
 
@@ -18,87 +16,6 @@ from workflow.settings.project import ProjectSettings
 from workflow.secrets.files import get_secret_files
 
 __all__ = ["git_task"]
-
-
-@contextmanager
-def _clone_git_branch(
-    git: Git,
-    project_root: Path,
-    *,
-    branch: Optional[str],
-    depth: int,
-) -> Generator[Tuple[Path, str], None, None]:
-    project_root = project_root.resolve()
-
-    if not (project_root / ".git").exists():
-        raise ValueError("Git repository not found in project root")
-
-    args = ["rev-parse", "--show-toplevel"]
-
-    stdout = git.execute(
-        *args,
-        cwd=project_root,
-    )
-
-    repository_root = Path(stdout.strip()).resolve()
-
-    if repository_root != project_root:
-        raise ValueError("Project root must be the Git repository root")
-
-    if branch is None:
-        args = ["symbolic-ref", "--quiet", "--short", "HEAD"]
-
-        stdout = git.execute(
-            *args,
-            cwd=project_root,
-        )
-
-        branch = stdout.strip()
-
-    args = ["show-ref", "--verify", "--quiet", f"refs/heads/{branch}"]
-    git.execute(
-        *args,
-        cwd=repository_root,
-    )
-
-    with TemporaryDirectory() as directory:
-        temporary_root = Path(directory)
-        clone_root = temporary_root / "repository"
-
-        args = [
-            "clone",
-            "--single-branch",
-            "--no-checkout",
-            f"--branch={branch}",
-            f"--depth={depth}",
-            "--", repository_root.as_uri(), str(clone_root),
-        ]
-
-        git.execute(
-            *args,
-            cwd=temporary_root,
-        )
-
-        yield clone_root, branch
-
-
-def _iter_git_commits(git: Git, project_root: Path) -> Iterator[str]:
-    args = ["rev-list", "--reverse", "HEAD"]
-
-    stdout = git.execute(
-        *args,
-        cwd=project_root,
-    )
-
-    for commit in stdout.splitlines():
-        args = ["checkout", "--quiet", "--detach", commit]
-
-        git.execute(
-            *args,
-            cwd=project_root,
-        )
-
-        yield commit
 
 
 def _tracked_git_paths(git: Git, project_root: Path) -> Set[Path]:
@@ -195,16 +112,16 @@ def git_task(
 
     history = []
 
-    with _clone_git_branch(
-        git,
+    with git.clone(
         project_root,
         branch=project_settings.branch,
         depth=git_settings.depth,
     ) as clone:
-        clone_root, branch = clone
+        branch = clone.branch
 
-        for commit in _iter_git_commits(git, clone_root):
-            snapshot_root = clone_root
+        for commit in clone:
+            clone.checkout(commit)
+            snapshot_root = clone.root
             commit_secrets = GitTaskSecrets()
 
             if snapshot_root.is_dir():
