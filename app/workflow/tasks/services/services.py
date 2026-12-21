@@ -24,7 +24,7 @@ from workflow.matchers.models import FileMatch, MatchResult
 __all__ = ["services_task"]
 
 
-def _collect_service_port(
+def _get_service_port(
     *,
     service_port: DockerMatchPort,
     service_settings: ServiceTaskSettings,
@@ -56,7 +56,7 @@ def _collect_service_port(
     return results
 
 
-def _collect_service_ports(
+def _get_service_ports(
     *,
     service_ports: List[DockerMatchPort],
     service_settings: ServiceTaskSettings,
@@ -64,7 +64,7 @@ def _collect_service_ports(
     results: List[DockerMatchPort] = []
 
     for port in service_ports:
-        matches = _collect_service_port(
+        matches = _get_service_port(
             service_port=port,
             service_settings=service_settings,
         )
@@ -74,40 +74,40 @@ def _collect_service_ports(
     return results
 
 
-def _collect_secret_mounts(
+def _get_secret_mounts(
     compose_root: Path,
     *,
-    service_volumes: List[DockerMatchMount],
+    service_mounts: List[DockerMatchMount],
     secret_filepaths: Set[Path],
 ) -> Dict[Path, List[DockerMatchMount]]:
     results: DefaultDict[Path, List[DockerMatchMount]] = defaultdict(list)
 
-    for service_volume in service_volumes:
-        is_volume_invalid = (
-            service_volume.type != DockerMountType.BIND
-            or service_volume.source is None
+    for service_mount in service_mounts:
+        is_mount_invalid = (
+            service_mount.type != DockerMountType.BIND
+            or service_mount.source is None
         )
 
-        if is_volume_invalid:
+        if is_mount_invalid:
             continue
 
-        volume_path = Path(service_volume.source)
+        mount_path = Path(service_mount.source)
 
-        if not volume_path.is_absolute():
-            volume_path = compose_root / volume_path
+        if not mount_path.is_absolute():
+            mount_path = compose_root / mount_path
 
-        volume_path = volume_path.resolve()
+        mount_path = mount_path.resolve()
 
         for secret_filepath in secret_filepaths:
-            if not secret_filepath.is_relative_to(volume_path):
+            if not secret_filepath.is_relative_to(mount_path):
                 continue
 
-            results[secret_filepath].append(service_volume)
+            results[secret_filepath].append(service_mount)
 
     return {**results}
 
 
-def _collect_secret_access(
+def _get_secret_access(
     project_root: Path,
     *,
     secret_variables: Set[str],
@@ -147,18 +147,18 @@ def _collect_secret_access(
     return result
 
 
-def _collect_secret_permissions(
+def _get_secret_permissions(
     secret_mounts: Dict[Path, List[DockerMatchMount]],
 ) -> ServiceTaskPermissions:
     filepaths: Set[Path] = set()
 
-    for secret_filepath, service_volumes in secret_mounts.items():
-        writable = any(
-            not volume.read_only
-            for volume in service_volumes
+    for secret_filepath, service_mounts in secret_mounts.items():
+        mount_writable = any(
+            not mount.read_only
+            for mount in service_mounts
         )
 
-        if not writable:
+        if not mount_writable:
             continue
 
         filepaths.add(secret_filepath)
@@ -171,7 +171,7 @@ def _collect_secret_permissions(
     return result
 
 
-def _iter_docker_compose_configs(
+def _iter_config_service_items(
     settings_by_service: Dict[str, ServiceTaskSettings],
     *,
     compose_matches: List[DockerComposeConfigMatch],
@@ -206,7 +206,7 @@ def _iter_docker_compose_configs(
 
             yield item
 
-def _iter_docker_compose_containers(
+def _iter_container_service_items(
     settings_by_service: Dict[str, ServiceTaskSettings],
     *,
     compose_matches: List[DockerComposeContainersMatch],
@@ -251,7 +251,7 @@ def _iter_docker_compose_containers(
             yield item
 
 
-def _collect_service_violation(
+def _get_service_violation(
     project_root: Path,
     secret_variables: Set[str],
     secret_filepaths: Set[Path],
@@ -268,18 +268,18 @@ def _collect_service_violation(
             compose_root = (project_root / node.path).resolve().parent
             break
 
-    port_violations = _collect_service_ports(
+    port_violations = _get_service_ports(
         service_ports=ports,
         service_settings=service_settings,
     )
 
-    secret_mounts = _collect_secret_mounts(
+    secret_mounts = _get_secret_mounts(
         compose_root,
-        service_volumes=mounts,
+        service_mounts=mounts,
         secret_filepaths=secret_filepaths,
     )
 
-    secret_access = _collect_secret_access(
+    secret_access = _get_secret_access(
         project_root,
         secret_variables=secret_variables,
         secret_filepaths=set(secret_mounts),
@@ -287,7 +287,7 @@ def _collect_service_violation(
         service_settings=service_settings,
     )
 
-    secret_permissions = _collect_secret_permissions(secret_mounts)
+    secret_permissions = _get_secret_permissions(secret_mounts)
 
     secrets = ServiceTaskSecrets(
         access=secret_access,
@@ -303,7 +303,7 @@ def _collect_service_violation(
     return result
 
 
-def _collect_docker_compose(
+def _get_service_violations(
     project_root: Path,
     secret_variables: Set[str],
     secret_filepaths: Set[Path],
@@ -313,7 +313,7 @@ def _collect_docker_compose(
     results: DefaultDict[str, List[ServiceTaskViolation]] = defaultdict(list)
 
     for name, settings, data, source in items:
-        result = _collect_service_violation(
+        result = _get_service_violation(
             project_root,
             secret_variables,
             secret_filepaths,
@@ -344,24 +344,24 @@ def services_task(
         matches_result.secrets.files,
     )
 
-    config_items = _iter_docker_compose_configs(
+    config_items = _iter_config_service_items(
         settings_by_service,
         compose_matches=matches_result.docker.compose.configs,
     )
 
-    config_results = _collect_docker_compose(
+    config_results = _get_service_violations(
         project_root,
         secret_variables,
         secret_filepaths,
         items=config_items,
     )
 
-    container_items = _iter_docker_compose_containers(
+    container_items = _iter_container_service_items(
         settings_by_service,
         compose_matches=matches_result.docker.compose.containers,
     )
 
-    container_results = _collect_docker_compose(
+    container_results = _get_service_violations(
         project_root,
         secret_variables,
         secret_filepaths,
