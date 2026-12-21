@@ -16,7 +16,9 @@ from workflow.matchers.secrets.content.models import SecretsContentMatch
 from ..packages.vulns.models import VulnPackage, VulnResult
 from ..packages.versions.models import PackageVersionResult
 from ..images.versions.models import ImageVersionResult
-from ..nginx.models import NginxIssue
+from ..issues.nginx.models import NginxIssueResult
+from ..issues.nginx.enums import NginxIssueType
+from ..issues.postgres.models import PostgresIssue
 from ..services.models import ServiceTaskResult
 from ..git.models import GitTaskResult
 
@@ -149,7 +151,8 @@ def _format_git_secrets(secrets: List[SecretsContentMatch]) -> List[str]:
 def report_task(
     vulns: List[VulnResult],
     *,
-    issues: Optional[List[NginxIssue]] = None,
+    issues: Optional[List[NginxIssueResult]] = None,
+    postgres_issues: Optional[List[PostgresIssue]] = None,
     services: Optional[List[ServiceTaskResult]] = None,
     package_versions: Optional[List[PackageVersionResult]] = None,
     image_versions: Optional[List[ImageVersionResult]] = None,
@@ -163,28 +166,43 @@ def report_task(
         lines.append("")
         lines.append(formatted)
 
-    if issues:
+    if issues or postgres_issues:
         lines.extend(["", "# Недостатки конфигурации"])
 
-        for issue in issues:
+        for issue in issues or []:
             location = "Unknown"
+            service = None
 
-            if issue.path is not None:
-                location = escape(issue.path.as_posix())
+            for node in issue.source:
+                if isinstance(node, FileMatch) and node.path is not None:
+                    location = escape(node.path.as_posix())
 
-            reference = ""
+                if isinstance(node, DockerComposeServiceMatch):
+                    service = node.name
 
-            if isinstance(issue, NginxIssue):
-                if issue.line is not None:
-                    location = f"{location}:{issue.line}"
+            if issue.line is not None:
+                location = f"{location}:{issue.line}"
 
-                location = f"{location} ({escape(issue.service)})"
+            if service is not None:
+                location = f"{location} ({escape(service)})"
 
-            description = escape(issue.description)
-            kind = escape(issue.type)
+            descriptions = {
+                NginxIssueType.HTTP_WITHOUT_HTTPS_REDIRECT:
+                    "HTTP server has no detected HTTPS redirect",
+            }
 
+            description = escape(descriptions[issue.type])
             lines.append("")
-            lines.append(f"- **{kind}**: {description} — {reference} ({location})")
+            lines.append(f"- **nginx_http**: {description} ({location})")
+
+        for issue in postgres_issues or []:
+            location = escape(issue.path.as_posix()) if issue.path is not None else "Unknown"
+            source = f"{location} ({escape(issue.service)})"
+
+            if issue.container is not None:
+                source = f"{source} — container: {escape(issue.container)}"
+
+            lines.append(f"- **postgres_trust**: POSTGRES_HOST_AUTH_METHOD=trust ({source})")
 
     if package_versions or image_versions:
         lines.extend(["", "# Незакреплённые версии"])
@@ -200,7 +218,7 @@ def report_task(
             lines.extend(["", "</details>"])
 
     if services:
-        if not issues:
+        if not issues and not postgres_issues:
             lines.extend(["", "# Недостатки конфигурации"])
 
         for service in services:

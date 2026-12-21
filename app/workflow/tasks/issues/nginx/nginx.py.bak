@@ -2,14 +2,14 @@ from pathlib import Path, PurePosixPath
 from typing import Iterator, List
 
 from .models import NginxIssue
-from ..matches.models import MatchesTaskResult
+from ...matches.models import MatchesTaskResult
 
 from integrations.docker.enums import DockerMountType
 from workflow.matchers.nginx.models import NginxNode
 
 from workflow.matchers.docker.models import DockerMatchMount
 
-__all__ = ["nginx_task"]
+__all__ = ["nginx_issue_task"]
 
 
 def _matches_mount(filepath: Path, volume: DockerMatchMount, root: Path) -> bool:
@@ -89,7 +89,7 @@ def _has_unknown_redirect(nodes: List[NginxNode]) -> bool:
     return False
 
 
-def nginx_task(matches_result: MatchesTaskResult) -> List[NginxIssue]:
+def nginx_issue_task(matches_result: MatchesTaskResult) -> List[NginxIssue]:
     results: List[NginxIssue] = []
 
     for compose in matches_result.docker.compose.configs:
@@ -128,7 +128,6 @@ def nginx_task(matches_result: MatchesTaskResult) -> List[NginxIssue]:
                         continue
 
                     result = NginxIssue(
-                        type="nginx_http",
                         description="HTTP server has no detected HTTPS redirect",
                         path=config.path,
                         line=server.line,

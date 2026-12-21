@@ -8,7 +8,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "app"))
 from workflow.matchers.docker.compose.config.models import DockerComposeConfigMatch
 from workflow.matchers.nginx import get_nginx_matcher
 from workflow.tasks.matches.models import MatchesTaskResult, DockerMatches
-from workflow.tasks.nginx import nginx_task
+from workflow.tasks.issues.nginx import nginx_issue_task
 from workflow.tasks.reports import report_task
 
 
@@ -41,7 +41,7 @@ class NginxTaskTests(unittest.TestCase):
                 docker=DockerMatches(compose={"configs": [compose]}),
             )
 
-            results = nginx_task(collected)
+            results = nginx_issue_task(collected)
 
             self.assertEqual(len(results), 1)
             self.assertEqual((results[0].service, results[0].line), ("web", 1))
@@ -62,7 +62,7 @@ class NginxTaskTests(unittest.TestCase):
                 docker=DockerMatches(compose={"configs": [compose]}),
             )
 
-            self.assertEqual(nginx_task(collected), [])
+            self.assertEqual(nginx_issue_task(collected), [])
 
 
 if __name__ == "__main__":

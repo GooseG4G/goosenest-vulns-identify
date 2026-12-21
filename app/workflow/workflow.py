@@ -5,7 +5,8 @@ from workflow.tasks.reports import report_task
 from workflow.tasks.packages.vulns import vulns_task
 from workflow.tasks.packages.versions import package_versions_task
 from workflow.tasks.images.versions import image_versions_task
-from workflow.tasks.nginx import nginx_task
+from workflow.tasks.issues.nginx import nginx_issue_task
+from workflow.tasks.issues.postgres import postgres_issue_task
 from workflow.tasks.services import services_task
 from workflow.tasks.git import git_task
 
@@ -22,7 +23,8 @@ async def workflow(settings: WorkflowSettings) -> str:
     vuln_results = await vulns_task(matches_result)
     package_versions = package_versions_task(matches_result)
     image_versions = image_versions_task(matches_result)
-    nginx_results = nginx_task(matches_result)
+    nginx_results = nginx_issue_task(matches_result)
+    postgres_results = postgres_issue_task(matches_result)
     services_result = services_task(
         matches_result,
         settings.tasks.services,
@@ -38,6 +40,7 @@ async def workflow(settings: WorkflowSettings) -> str:
     report = report_task(
         vuln_results,
         issues=nginx_results,
+        postgres_issues=postgres_results,
         package_versions=package_versions,
         image_versions=image_versions,
         services=services_result,
