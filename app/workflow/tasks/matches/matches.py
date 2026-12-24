@@ -4,7 +4,7 @@ from typing import List
 
 from .models import MatchesTaskResult, DockerComposeMatches, DockerMatches, SecretMatches
 
-from workflow.matchers.docker.settings import DockerSettings
+from integrations.docker.settings import DockerSettings
 from workflow.matchers.docker.compose.config import get_docker_compose_config_matcher
 from workflow.matchers.docker.compose.containers import get_docker_compose_containers_matcher
 from workflow.matchers.docker.dockerfile import get_dockerfile_matcher

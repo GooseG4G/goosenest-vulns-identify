@@ -4,14 +4,14 @@ import yaml
 
 from pydantic import BaseModel, Field
 
-from .git import GitSettings
 from .matchers import MatchersSettings
 from .project import ProjectSettings
 from .secrets import SecretsSettings
 from .tasks import TasksSettings
 
 from environment import get_app_environment
-from workflow.matchers.docker.settings import DockerSettings
+from integrations.docker.settings import DockerSettings
+from integrations.git.settings import GitSettings
 
 __all__ = ["WorkflowSettings", "get_workflow_settings"]
 

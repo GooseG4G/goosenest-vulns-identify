@@ -7,9 +7,9 @@ from ..matches.models import MatchesTaskResult
 
 from integrations.git import get_git
 from integrations.git.clone import GitClone
+from integrations.git.settings import GitSettings
 from workflow.matchers.secrets.content import get_secret_content_matcher
 from workflow.matchers.secrets.content.models import SecretsContentMatch
-from workflow.settings.git import GitSettings
 from workflow.matchers.secrets.content.settings import SecretContentMatcherSettings
 from workflow.settings.project import ProjectSettings
 

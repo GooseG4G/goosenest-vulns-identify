@@ -3,12 +3,12 @@ import unittest
 from pathlib import Path
 
 from integrations.git import Git
+from integrations.git.settings import GitSettings
 from workflow.tasks.git.git import git_task
 from workflow.reports import report_task
 from workflow.tasks.matches.models import MatchesTaskResult, SecretMatches
 from workflow.matchers.secrets.content import get_secret_content_matcher
 from workflow.matchers.secrets.files import get_secret_file_matcher
-from workflow.settings.git import GitSettings
 from workflow.matchers.secrets.content.settings import SecretContentMatcherSettings
 from workflow.settings.project import ProjectSettings
 
