@@ -15,3 +15,6 @@ ngxparse==0.5.17
 detect-secrets==1.5.0
 
 py-walk==0.3.3
+
+markdown-it-py==4.4.0
+weasyprint==70.0

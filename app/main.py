@@ -5,6 +5,7 @@ from datetime import datetime
 from pathlib import Path
 
 from loop import get_event_loop
+from workflow.reports.export import render_html, render_pdf
 from workflow.settings.settings import get_workflow_settings
 from workflow.workflow import workflow
 
@@ -14,37 +15,62 @@ logging.basicConfig(
 )
 
 logger = logging.getLogger(__name__)
+logging.getLogger("fontTools").setLevel(logging.WARNING)
+logging.getLogger("weasyprint").setLevel(logging.WARNING)
 
 
 def _save_report(
     project_root: Path,
     report: str,
 ) -> Path:
-    reports_root = project_root / "reports"
-    reports_root.mkdir(parents=True, exist_ok=True)
+    reports_root = (
+        project_root /
+        "reports"
+    )
+
+    reports_root.mkdir(
+        parents=True,
+        exist_ok=True
+    )
 
     timestamp = (
         datetime.now()
         .strftime("%Y-%m-%d_%H-%M-%S")
     )
+
     name = f"report-{timestamp}"
-    index = 0
 
-    while True:
-        suffix = (
-            f"-{index}" if index
-            else ""
-        )
-        filepath = reports_root / f"{name}{suffix}.md"
+    markdown_path = (
+        reports_root /
+        f"{name}.md"
+    )
 
-        try:
-            with filepath.open("x", encoding="utf-8") as stream:
-                stream.write(report)
+    html_path = (
+        reports_root /
+        f"{name}.html"
+    )
 
-            return filepath
+    pdf_path = (
+        reports_root /
+        f"{name}.pdf"
+    )
 
-        except FileExistsError:
-            index += 1
+    html = render_html(report)
+    pdf = render_pdf(html)
+
+    markdown_path.write_text(
+        report,
+        encoding="utf-8",
+    )
+
+    html_path.write_text(
+        html,
+        encoding="utf-8",
+    )
+
+    pdf_path.write_bytes(pdf)
+
+    return markdown_path
 
 
 async def main() -> None:
@@ -72,7 +98,8 @@ async def main() -> None:
         report,
     )
 
-    logger.info("Report saved to %s", filepath)
+    logger.info("Reports saved to %s (.md, .html, .pdf)",
+                filepath.with_suffix(""))
 
 
 if __name__ == "__main__":
